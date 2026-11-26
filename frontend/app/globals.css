@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    direction: rtl;
+    color-scheme: light;
+    background-color: #f6f8fb;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    background-color: #050608;
+  }
+
+  body {
+    font-family: var(--font-peyda), "Peyda", Tahoma, sans-serif;
+    line-height: 1.7;
+    letter-spacing: 0 !important;
+    background-color: #f6f8fb;
+    color: #0f172a;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark body {
+    background-color: #050608;
+    color: #ffffff;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  span,
+  button,
+  input,
+  textarea,
+  select,
+  a,
+  th,
+  td {
+    letter-spacing: 0;
+  }
+
+  ::selection {
+    background-color: #c7f636;
+    color: #0b0c0e;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

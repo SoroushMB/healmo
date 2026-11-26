@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="cs-cup" x1="40" y1="22" x2="88" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="50%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="cs-gold" x1="32" y1="24" x2="96" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="55%" stop-color="#C8FF38"/>
+      <stop offset="100%" stop-color="#84CC16"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft Glow -->
+  <circle cx="64" cy="64" r="46" fill="#A855F7" opacity="0.2"/>
+
+  <!-- Trophy Handles -->
+  <path d="M40 32 C22 32 22 58 42 62" stroke="url(#cs-gold)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M40 32 C22 32 22 58 42 62" stroke="#15144A" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+  <path d="M88 32 C106 32 106 58 86 62" stroke="url(#cs-gold)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M88 32 C106 32 106 58 86 62" stroke="#15144A" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+
+  <!-- Stem & Pedestal Base -->
+  <rect x="57" y="72" width="14" height="18" fill="#6D28D9" stroke="#15144A" stroke-width="2.8"/>
+  <path d="M44 90 L84 90 L88 100 L40 100 Z" fill="#C8FF38" stroke="#15144A" stroke-width="2.8" stroke-linejoin="round"/>
+  <rect x="34" y="100" width="60" height="10" rx="4" fill="#3B0764" stroke="#15144A" stroke-width="2.8"/>
+
+  <!-- Trophy Cup Bowl -->
+  <path d="M36 22 L92 22 L88 54 C86 70 76 78 64 78 C52 78 42 70 40 54 Z" fill="url(#cs-cup)" stroke="#15144A" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Cup Rim -->
+  <rect x="32" y="18" width="64" height="8" rx="4" fill="#E9D5FF" stroke="#15144A" stroke-width="2.8"/>
+  <!-- Glossy Highlight -->
+  <path d="M44 30 L52 30 L50 64 Q44 58 44 30 Z" fill="#FFFFFF" opacity="0.28"/>
+
+  <!-- Center Star Emblem -->
+  <path d="M64 37 L67.6 44.8 L76 45.8 L69.8 51.6 L71.4 60 L64 55.8 L56.6 60 L58.2 51.6 L52 45.8 L60.4 44.8 Z" fill="url(#cs-gold)" stroke="#15144A" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Sparkle Pips -->
+  <path d="M26 24 L27.5 27.5 L31 29 L27.5 30.5 L26 34 L24.5 30.5 L21 29 L24.5 27.5 Z" fill="#C8FF38"/>
+  <circle cx="102" cy="24" r="3" fill="#FDE047"/>
+</svg>

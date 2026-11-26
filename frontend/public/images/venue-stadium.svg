@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" fill="none">
+  <defs>
+    <linearGradient id="vs-sky" x1="400" y1="0" x2="400" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2948D8"/>
+      <stop offset="55%" stop-color="#4B78F5"/>
+      <stop offset="100%" stop-color="#8CB2FF"/>
+    </linearGradient>
+    <linearGradient id="vs-canopy" x1="400" y1="120" x2="400" y2="235" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="vs-pitch" x1="400" y1="350" x2="400" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22C55E"/>
+      <stop offset="55%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#84CC16"/>
+    </linearGradient>
+    <clipPath id="vs-clip">
+      <rect width="800" height="500"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#vs-clip)">
+    <!-- Sky Backdrop -->
+    <rect width="800" height="390" fill="url(#vs-sky)"/>
+
+    <!-- Puffy Sky Clouds -->
+    <g>
+      <path d="M-20 112 Q25 65 78 82 Q125 40 185 70 Q228 60 258 98 Q282 110 264 128 L-20 128 Z" fill="#C7D7FF" opacity="0.85"/>
+      <path d="M-20 122 Q30 88 86 102 Q132 70 190 94 Q236 86 258 118 L250 132 L-20 132 Z" fill="#FFFFFF"/>
+
+      <path d="M540 108 Q578 70 626 84 Q672 42 730 68 Q776 54 820 88 L820 134 L526 134 Q514 118 540 108 Z" fill="#C7D7FF" opacity="0.85"/>
+      <path d="M554 120 Q592 92 638 104 Q682 72 738 92 Q782 82 820 110 L820 136 L540 136 Z" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Distant Park Trees Behind Stadium Flanks -->
+    <path d="M-10 385 Q40 330 98 348 Q145 316 196 355 L196 400 L-10 400 Z" fill="#16A34A"/>
+    <path d="M604 355 Q655 316 704 348 Q760 330 810 385 L810 400 L604 400 Z" fill="#16A34A"/>
+
+    <!-- Stadium Floodlight Pylons -->
+    <g stroke="#1E293B" stroke-width="2">
+      <polygon points="102,165 112,165 128,275 114,275" fill="#E2E8F0"/>
+      <rect x="86" y="148" width="44" height="18" rx="4" fill="#F8FAFC"/>
+      <circle cx="96" cy="157" r="3" fill="#38BDF8"/>
+      <circle cx="108" cy="157" r="3" fill="#38BDF8"/>
+      <circle cx="120" cy="157" r="3" fill="#38BDF8"/>
+
+      <polygon points="688,165 698,165 686,275 672,275" fill="#E2E8F0"/>
+      <rect x="670" y="148" width="44" height="18" rx="4" fill="#F8FAFC"/>
+      <circle cx="680" cy="157" r="3" fill="#38BDF8"/>
+      <circle cx="692" cy="157" r="3" fill="#38BDF8"/>
+      <circle cx="704" cy="157" r="3" fill="#38BDF8"/>
+    </g>
+
+    <!-- Stadium Structural Bowl & Canopy -->
+    <g>
+      <path d="M72 308 Q400 264 728 308 L718 378 Q400 342 82 378 Z" fill="#E2E8F0" stroke="#1E2B6E" stroke-width="2.5"/>
+      <g stroke="#94A3B8" stroke-width="1.5" opacity="0.75">
+        <line x1="145" y1="298" x2="149" y2="368"/>
+        <line x1="220" y1="291" x2="222" y2="362"/>
+        <line x1="305" y1="286" x2="306" y2="357"/>
+        <line x1="400" y1="284" x2="400" y2="355"/>
+        <line x1="495" y1="286" x2="494" y2="357"/>
+        <line x1="580" y1="291" x2="578" y2="362"/>
+        <line x1="655" y1="298" x2="651" y2="368"/>
+      </g>
+
+      <path d="M84 232 Q400 132 716 232 L688 265 Q400 185 112 265 Z" fill="#23328F"/>
+
+      <path d="M108 258 Q400 182 692 258 L684 282 Q400 212 116 282 Z" fill="#C084FC" stroke="#1E2B6E" stroke-width="2"/>
+      <path d="M116 282 Q400 212 684 282 L678 306 Q400 242 122 306 Z" fill="#38BDF8" stroke="#1E2B6E" stroke-width="2"/>
+      <path d="M122 306 Q400 242 678 306 L674 328 Q400 272 126 328 Z" fill="#3B82F6" stroke="#1E2B6E" stroke-width="2"/>
+
+      <g stroke="#F8FAFC" stroke-width="2.5" opacity="0.9">
+        <line x1="170" y1="246" x2="180" y2="318"/>
+        <line x1="242" y1="231" x2="248" y2="303"/>
+        <line x1="320" y1="221" x2="322" y2="294"/>
+        <line x1="400" y1="217" x2="400" y2="290"/>
+        <line x1="480" y1="221" x2="478" y2="294"/>
+        <line x1="558" y1="231" x2="552" y2="303"/>
+        <line x1="630" y1="246" x2="620" y2="318"/>
+      </g>
+
+      <clipPath id="vs-canopy-clip">
+        <path d="M68 232 Q400 102 732 232 Q718 248 696 242 Q400 132 104 242 Q82 248 68 232 Z"/>
+      </clipPath>
+      <path d="M68 232 Q400 102 732 232 Q718 248 696 242 Q400 132 104 242 Q82 248 68 232 Z" fill="url(#vs-canopy)" stroke="#1E2B6E" stroke-width="3"/>
+      <g clip-path="url(#vs-canopy-clip)" stroke="#0369A1" stroke-width="2" opacity="0.5">
+        <line x1="150" y1="160" x2="164" y2="235"/>
+        <line x1="230" y1="150" x2="238" y2="225"/>
+        <line x1="312" y1="140" x2="316" y2="215"/>
+        <line x1="400" y1="140" x2="400" y2="215"/>
+        <line x1="488" y1="140" x2="484" y2="215"/>
+        <line x1="570" y1="150" x2="562" y2="225"/>
+        <line x1="650" y1="160" x2="636" y2="235"/>
+      </g>
+      <path d="M74 234 Q400 112 726 234" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round"/>
+
+      <g fill="#1E296B">
+        <rect x="200" y="328" width="38" height="32" rx="4"/>
+        <rect x="381" y="314" width="38" height="32" rx="4"/>
+        <rect x="562" y="328" width="38" height="32" rx="4"/>
+      </g>
+    </g>
+
+    <!-- Foreground Pitch, Track Border & Lines -->
+    <g>
+      <path d="M0 375 Q400 330 800 375 L800 500 L0 500 Z" fill="#F97316"/>
+      <path d="M0 384 Q400 340 800 384" stroke="#FDE68A" stroke-width="3" fill="none" opacity="0.65"/>
+
+      <path d="M0 402 Q400 356 800 402 L800 500 L0 500 Z" fill="url(#vs-pitch)"/>
+      <polygon points="80,394 170,388 120,500 20,500" fill="#BEF264" opacity="0.32"/>
+      <polygon points="260,381 350,378 320,500 230,500" fill="#BEF264" opacity="0.32"/>
+      <polygon points="450,378 540,381 570,500 480,500" fill="#BEF264" opacity="0.32"/>
+      <polygon points="630,388 720,394 780,500 680,500" fill="#BEF264" opacity="0.32"/>
+
+      <path d="M40 416 Q400 372 760 416" stroke="#FFFFFF" stroke-width="4" fill="none"/>
+      <line x1="400" y1="393" x2="400" y2="500" stroke="#FFFFFF" stroke-width="3.5"/>
+      <ellipse cx="400" cy="456" rx="108" ry="34" stroke="#FFFFFF" stroke-width="4" fill="none"/>
+      <circle cx="400" cy="456" r="5" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>

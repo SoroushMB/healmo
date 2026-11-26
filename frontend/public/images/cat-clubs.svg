@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="cc-shield" x1="30" y1="22" x2="96" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="50%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#312E81"/>
+    </linearGradient>
+    <linearGradient id="cc-inner" x1="40" y1="34" x2="86" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft Glow -->
+  <circle cx="64" cy="64" r="46" fill="#4F46E5" opacity="0.22"/>
+
+  <!-- Club Crest Shield -->
+  <path d="M26 30 L62 18 L98 30 L98 66 Q98 96 62 112 Q26 96 26 66 Z" fill="url(#cc-shield)" stroke="#15144A" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Inner Shield Field -->
+  <path d="M35 37 L62 28 L89 37 L89 65 Q89 88 62 101 Q35 88 35 65 Z" fill="url(#cc-inner)" stroke="#E0E7FF" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Diagonal Gloss Highlight -->
+  <path d="M35 37 L62 28 L68 30 L35 64 Z" fill="#FFFFFF" opacity="0.22"/>
+
+  <!-- Bold Minimalist Crest Star / Emblem -->
+  <path d="M62 45 L66.5 54.5 L77 56 L69.5 63.2 L71.2 73.5 L62 68.5 L52.8 73.5 L54.5 63.2 L47 56 L57.5 54.5 Z" fill="#C8FF38" stroke="#15144A" stroke-width="2.2" stroke-linejoin="round"/>
+
+  <!-- Vibrant Coral-Pink & Lime Community Badge Pill (Top-Right Overlap like Layout.png Clubs!) -->
+  <g transform="translate(88 46)">
+    <rect x="-18" y="-14" width="38" height="26" rx="10" fill="#F43F5E" stroke="#15144A" stroke-width="2.8"/>
+    <path d="M-10 12 L-14 20 L-2 12 Z" fill="#F43F5E" stroke="#15144A" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="-6" cy="-1" r="2.8" fill="#FFFFFF"/>
+    <circle cx="3" cy="-1" r="2.8" fill="#FFFFFF"/>
+    <circle cx="12" cy="-1" r="2.8" fill="#FFFFFF"/>
+  </g>
+</svg>

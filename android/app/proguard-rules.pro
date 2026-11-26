@@ -1,0 +1,2 @@
+-keep class com.healmo.app.rust.HealmoRustBridge { *; }
+-keep class com.healmo.app.data.** { *; }

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="ca-face" x1="28" y1="22" x2="88" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0E7FF"/>
+      <stop offset="100%" stop-color="#A5B4FC"/>
+    </linearGradient>
+    <linearGradient id="ca-lime" x1="65" y1="54" x2="108" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EAFF7A"/>
+      <stop offset="100%" stop-color="#9EE617"/>
+    </linearGradient>
+    <pattern id="ca-mesh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <path d="M 7 0 L 0 0 0 7" fill="none" stroke="#6366F1" stroke-opacity="0.45" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Soft Aura Glow -->
+  <circle cx="64" cy="64" r="46" fill="#7C3AED" opacity="0.18"/>
+
+  <!-- Mini Emerald-Lime Court Card Behind -->
+  <g transform="translate(68 68) rotate(12)">
+    <rect x="-34" y="-26" width="68" height="52" rx="12" fill="#22C55E" stroke="#15144A" stroke-width="3"/>
+    <rect x="-26" y="-18" width="52" height="36" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.9"/>
+    <line x1="0" y1="-18" x2="0" y2="18" stroke="#FFFFFF" stroke-width="2" opacity="0.9"/>
+  </g>
+
+  <!-- Tilted Glossy Sports Racket -->
+  <g transform="translate(52 54) rotate(-32)">
+    <!-- Handle -->
+    <rect x="-5" y="34" width="10" height="32" rx="4" fill="#7C3AED" stroke="#15144A" stroke-width="2.8"/>
+    <path d="M-5 44 L5 41 M-5 53 L5 50" stroke="#DDD6FE" stroke-width="2"/>
+    <rect x="-6.5" y="61" width="13" height="6" rx="2.5" fill="#15144A"/>
+    <!-- Throat -->
+    <path d="M-12 22 L-4 35 L4 35 L12 22 Z" fill="#9333EA" stroke="#15144A" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Frame -->
+    <ellipse cx="0" cy="-2" rx="25" ry="29" fill="url(#ca-face)" stroke="#15144A" stroke-width="3"/>
+    <ellipse cx="0" cy="-2" rx="19" ry="23" fill="url(#ca-mesh)" stroke="#7C3AED" stroke-width="2"/>
+  </g>
+
+  <!-- Floating Neon-Lime Ball -->
+  <g transform="translate(88 76)">
+    <circle cx="0" cy="0" r="18" fill="url(#ca-lime)" stroke="#15144A" stroke-width="3"/>
+    <path d="M-12 -12 Q0 0 -12 12" stroke="#FFFFFF" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M12 -12 Q0 0 12 12" stroke="#FFFFFF" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle cx="-5" cy="-6" r="3.5" fill="#F7FFCC" opacity="0.8"/>
+  </g>
+
+  <!-- Sparkle Pip -->
+  <path d="M98 28 L100 33 L105 35 L100 37 L98 42 L96 37 L91 35 L96 33 Z" fill="#C8FF38"/>
+</svg>

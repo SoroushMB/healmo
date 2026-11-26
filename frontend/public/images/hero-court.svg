@@ -1,0 +1,378 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" fill="none">
+  <defs>
+    <linearGradient id="hc-sky" x1="640" y1="0" x2="640" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131454"/>
+      <stop offset="48%" stop-color="#20288E"/>
+      <stop offset="85%" stop-color="#3548C9"/>
+      <stop offset="100%" stop-color="#516DF0"/>
+    </linearGradient>
+    <linearGradient id="hc-beam-l" x1="88" y1="210" x2="460" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C7D2FE" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hc-beam-r" x1="1140" y1="230" x2="720" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hc-turf" x1="640" y1="420" x2="640" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#19A349"/>
+      <stop offset="55%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#3FE276"/>
+    </linearGradient>
+    <linearGradient id="hc-court" x1="620" y1="450" x2="620" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2743C9"/>
+      <stop offset="55%" stop-color="#2F54EB"/>
+      <stop offset="100%" stop-color="#406BFF"/>
+    </linearGradient>
+    <linearGradient id="hc-track" x1="0" y1="450" x2="360" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2B227C"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="hc-sheen" x1="360" y1="450" x2="880" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hc-jersey" x1="485" y1="490" x2="575" y2="625" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="hc-shorts" x1="480" y1="600" x2="590" y2="690" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <pattern id="hc-netmesh" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M 12 0 L 0 0 0 12" fill="none" stroke="#E0E7FF" stroke-opacity="0.58" stroke-width="1"/>
+    </pattern>
+    <pattern id="hc-rackmesh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+      <path d="M 7 0 L 0 0 0 7" fill="none" stroke="#DDD6FE" stroke-opacity="0.7" stroke-width="0.9"/>
+    </pattern>
+    <clipPath id="hc-clip">
+      <rect width="1280" height="720"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#hc-clip)">
+    <!-- Sky Backdrop -->
+    <rect width="1280" height="470" fill="url(#hc-sky)"/>
+
+    <!-- Subtle Atmospheric Sky Waves -->
+    <path d="M0 320 Q320 280 640 320 T1280 310 L1280 460 L0 460 Z" fill="#465DE2" opacity="0.24"/>
+    <path d="M0 365 Q380 330 760 368 T1280 355 L1280 460 L0 460 Z" fill="#637DF5" opacity="0.22"/>
+
+    <!-- Stars -->
+    <g fill="#E0E7FF">
+      <path d="M168 58 L171 67 L180 70 L171 73 L168 82 L165 73 L156 70 L165 67 Z" opacity="0.9"/>
+      <path d="M472 38 L474 45 L481 47 L474 49 L472 56 L470 49 L463 47 L470 45 Z" opacity="0.85"/>
+      <path d="M685 74 L688 83 L697 86 L688 89 L685 98 L682 89 L673 86 L682 83 Z" opacity="0.9"/>
+      <path d="M908 42 L910 49 L917 51 L910 53 L908 60 L906 53 L899 51 L906 49 Z" opacity="0.85"/>
+      <path d="M1110 88 L1113 96 L1121 99 L1113 102 L1110 110 L1107 102 L1099 99 L1107 96 Z" opacity="0.9"/>
+      <circle cx="95" cy="112" r="2.2" opacity="0.7"/>
+      <circle cx="264" cy="42" r="1.8" opacity="0.75"/>
+      <circle cx="348" cy="126" r="2" opacity="0.6"/>
+      <circle cx="412" cy="84" r="1.6" opacity="0.7"/>
+      <circle cx="566" cy="52" r="2.2" opacity="0.8"/>
+      <circle cx="622" cy="138" r="1.6" opacity="0.6"/>
+      <circle cx="774" cy="48" r="2" opacity="0.75"/>
+      <circle cx="834" cy="108" r="1.8" opacity="0.7"/>
+      <circle cx="1008" cy="64" r="2" opacity="0.75"/>
+      <circle cx="1210" cy="44" r="2.2" opacity="0.8"/>
+    </g>
+
+    <!-- Sculpted Night Clouds (Top Left & Top Right) -->
+    <g>
+      <!-- Left cloud cluster -->
+      <path d="M-20 115 Q35 65 95 95 Q140 45 210 75 Q265 40 315 88 Q365 78 395 118 Q425 135 385 150 L-20 150 Z" fill="#4952B5" opacity="0.72"/>
+      <path d="M-20 128 Q45 92 105 110 Q155 72 218 96 Q275 74 328 112 Q368 116 378 145 L-20 145 Z" fill="#636CD6" opacity="0.78"/>
+      <path d="M-10 138 Q58 114 118 128 Q168 102 225 118 Q282 106 338 134 L350 148 L-10 148 Z" fill="#828BF0" opacity="0.55"/>
+
+      <!-- Center-mid soft cloud -->
+      <path d="M465 152 Q500 118 545 132 Q582 102 630 125 Q670 115 696 146 Q725 154 705 166 L455 166 Z" fill="#515BBF" opacity="0.58"/>
+      <path d="M475 158 Q518 135 558 146 Q596 125 638 142 Q676 138 698 162 L468 162 Z" fill="#707AE2" opacity="0.62"/>
+
+      <!-- Right cloud cluster (like Layout.png) -->
+      <path d="M775 112 Q820 62 885 84 Q945 28 1025 62 Q1090 12 1175 52 Q1235 28 1300 72 L1300 155 L750 155 Q745 128 775 112 Z" fill="#4A54B8" opacity="0.78"/>
+      <path d="M792 124 Q845 86 905 102 Q960 56 1038 82 Q1102 44 1180 78 Q1240 62 1298 96 L1298 156 L775 156 Z" fill="#6872DC" opacity="0.82"/>
+      <path d="M820 138 Q882 106 942 118 Q998 86 1064 106 Q1132 76 1205 104 Q1258 92 1298 118 L1298 158 L802 158 Z" fill="#8B94F5" opacity="0.65"/>
+    </g>
+
+    <!-- Stadium Floodlight Beams -->
+    <polygon points="88,205 118,215 580,620 260,620" fill="url(#hc-beam-l)"/>
+    <polygon points="1132,218 1156,228 910,590 610,590" fill="url(#hc-beam-r)"/>
+
+    <!-- Left Stadium Bleachers & Light Tower -->
+    <g>
+      <!-- Light mast -->
+      <rect x="64" y="198" width="8" height="190" fill="#2A3499"/>
+      <path d="M52 210 L108 190 L114 206 L58 226 Z" fill="#E0E7FF" stroke="#1B1F6B" stroke-width="2"/>
+      <circle cx="72" cy="212" r="4" fill="#FFFFFF"/>
+      <circle cx="84" cy="207" r="4" fill="#FFFFFF"/>
+      <circle cx="96" cy="203" r="4" fill="#FFFFFF"/>
+
+      <!-- Bleacher tiers -->
+      <polygon points="-10,335 190,375 190,445 -10,445" fill="#2B369E"/>
+      <polygon points="-10,335 190,375 190,390 -10,355" fill="#4E65E6"/>
+      <polygon points="-10,362 190,396 190,410 -10,380" fill="#6D83F7"/>
+      <polygon points="-10,388 190,416 190,428 -10,404" fill="#97A8FF"/>
+      <line x1="-10" y1="335" x2="190" y2="375" stroke="#E0E7FF" stroke-width="2.5"/>
+      <line x1="15" y1="340" x2="15" y2="440" stroke="#1E2578" stroke-width="2"/>
+      <line x1="85" y1="354" x2="85" y2="440" stroke="#1E2578" stroke-width="2"/>
+      <line x1="150" y1="367" x2="150" y2="440" stroke="#1E2578" stroke-width="2"/>
+    </g>
+
+    <!-- Distant Park Hills & Trees Backdrop -->
+    <path d="M160 432 Q250 375 350 408 Q440 365 540 404 Q640 362 745 398 Q855 358 965 396 Q1065 355 1175 405 L1280 432 Z" fill="#183F78"/>
+    <path d="M220 432 Q310 388 415 414 Q525 380 630 412 Q755 376 860 412 Q975 384 1090 422 L1280 432 Z" fill="#176953"/>
+
+    <!-- Right Floodlight Mast -->
+    <g>
+      <rect x="1126" y="218" width="8" height="190" fill="#232B85"/>
+      <path d="M1098 212 L1158 228 L1153 244 L1093 228 Z" fill="#E0E7FF" stroke="#1B1F6B" stroke-width="2"/>
+      <circle cx="1110" cy="222" r="3.8" fill="#FFFFFF"/>
+      <circle cx="1124" cy="226" r="3.8" fill="#FFFFFF"/>
+      <circle cx="1138" cy="230" r="3.8" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Court Perimeter Fence -->
+    <g stroke="#1C2473" stroke-width="2.5" opacity="0.85">
+      <line x1="185" y1="406" x2="1120" y2="406"/>
+      <line x1="185" y1="428" x2="1120" y2="428"/>
+      <line x1="210" y1="402" x2="210" y2="444"/>
+      <line x1="310" y1="402" x2="310" y2="444"/>
+      <line x1="410" y1="402" x2="410" y2="444"/>
+      <line x1="510" y1="402" x2="510" y2="444"/>
+      <line x1="610" y1="402" x2="610" y2="444"/>
+      <line x1="710" y1="402" x2="710" y2="444"/>
+      <line x1="810" y1="402" x2="810" y2="444"/>
+      <line x1="910" y1="402" x2="910" y2="444"/>
+      <line x1="1010" y1="402" x2="1010" y2="444"/>
+    </g>
+
+    <!-- Emerald Turf Base -->
+    <rect x="0" y="430" width="1280" height="290" fill="url(#hc-turf)"/>
+
+    <!-- Left Multi-Sport Curved Track & Adjacent Court -->
+    <g>
+      <path d="M-20 434 L360 434 L210 720 L-20 720 Z" fill="url(#hc-track)"/>
+      <path d="M-20 455 Q195 458 295 570 Q355 638 340 720 L-20 720 Z" fill="#2A44C8"/>
+      <!-- Sweeping curved lane lines -->
+      <path d="M-20 476 Q178 480 266 584 Q316 644 304 720" stroke="#FFFFFF" stroke-width="3.5" fill="none" opacity="0.92"/>
+      <path d="M-20 512 Q145 516 225 612 Q265 660 256 720" stroke="#FFFFFF" stroke-width="3" fill="none" opacity="0.88"/>
+      <path d="M-20 554 Q112 560 180 644 Q210 680 202 720" stroke="#7C90FF" stroke-width="2.5" fill="none" opacity="0.65"/>
+
+      <!-- Left Mini Goal Net -->
+      <g stroke="#E0E7FF" stroke-width="2" fill="none">
+        <polygon points="36,422 72,416 74,458 38,465" fill="#1E2578" fill-opacity="0.35"/>
+        <line x1="48" y1="420" x2="50" y2="462" stroke-opacity="0.65"/>
+        <line x1="60" y1="418" x2="62" y2="460" stroke-opacity="0.65"/>
+        <line x1="37" y1="436" x2="73" y2="430" stroke-opacity="0.65"/>
+        <line x1="38" y1="450" x2="74" y2="444" stroke-opacity="0.65"/>
+      </g>
+    </g>
+
+    <!-- Main Center Perspective Padel / Tennis Court -->
+    <g>
+      <!-- Outer lime-green turf border highlight -->
+      <polygon points="295,442 965,442 1190,720 120,720" fill="#25D366"/>
+      <!-- Main cobalt court surface -->
+      <polygon points="325,454 935,454 1135,720 175,720" fill="url(#hc-court)"/>
+      <!-- Subtle diagonal court shine -->
+      <polygon points="460,454 715,454 980,720 620,720" fill="url(#hc-sheen)"/>
+
+      <!-- Crisp white court lines -->
+      <polygon points="335,458 925,458 1118,714 192,714" stroke="#FFFFFF" stroke-width="4" fill="none"/>
+      <!-- Singles sidelines -->
+      <line x1="405" y1="458" x2="305" y2="714" stroke="#FFFFFF" stroke-width="3"/>
+      <line x1="855" y1="458" x2="998" y2="714" stroke="#FFFFFF" stroke-width="3"/>
+      <!-- Far & Near Service lines -->
+      <line x1="374" y1="504" x2="884" y2="504" stroke="#FFFFFF" stroke-width="3"/>
+      <line x1="322" y1="628" x2="964" y2="628" stroke="#FFFFFF" stroke-width="3.5"/>
+      <!-- Center service line -->
+      <line x1="630" y1="504" x2="646" y2="628" stroke="#FFFFFF" stroke-width="3"/>
+      <!-- Center baseline tick -->
+      <line x1="654" y1="700" x2="656" y2="714" stroke="#FFFFFF" stroke-width="3.5"/>
+    </g>
+
+    <!-- Court Net Shadow & Net Assembly -->
+    <g>
+      <polygon points="296,554 962,554 975,568 282,568" fill="#172578" opacity="0.32"/>
+      <!-- Net mesh -->
+      <rect x="296" y="514" width="668" height="38" fill="url(#hc-netmesh)"/>
+      <!-- Top white tape -->
+      <rect x="296" y="512" width="668" height="6" rx="2" fill="#FFFFFF"/>
+      <!-- Bottom cable -->
+      <line x1="296" y1="552" x2="964" y2="552" stroke="#1E2578" stroke-width="2"/>
+      <!-- Net posts -->
+      <rect x="290" y="508" width="8" height="48" rx="3" fill="#181C5E"/>
+      <rect x="960" y="508" width="8" height="48" rx="3" fill="#181C5E"/>
+      <circle cx="294" cy="508" r="4.5" fill="#C7D2FE"/>
+      <circle cx="964" cy="508" r="4.5" fill="#C7D2FE"/>
+    </g>
+
+    <!-- Right-side Bush Line & Lush Layered Trees (like Layout.png) -->
+    <g>
+      <!-- Hedge bushes along far-right fence -->
+      <path d="M840 434 Q865 404 900 416 Q925 392 962 412 Q995 398 1030 420 Q1068 400 1105 426 L1105 440 L835 440 Z" fill="#15803D"/>
+      <path d="M852 436 Q875 415 908 424 Q935 405 968 422 Q1002 410 1036 428 Q1072 414 1102 436 Z" fill="#22C55E"/>
+
+      <!-- Large right park tree -->
+      <path d="M1192 532 L1196 320 L1218 320 L1228 532 Z" fill="#7C3A1E"/>
+      <path d="M1200 398 L1145 340 L1155 330 L1204 378 Z" fill="#7C3A1E"/>
+      <path d="M1214 385 L1266 328 L1274 338 L1218 402 Z" fill="#9A4B29"/>
+      <!-- Tree canopy dark base -->
+      <path d="M1070 302 Q1045 258 1088 228 Q1098 175 1158 168 Q1210 125 1278 158 Q1315 190 1295 258 Q1315 310 1265 340 Q1215 362 1155 346 Q1095 352 1070 302 Z" fill="#15803D"/>
+      <!-- Tree canopy mid emerald -->
+      <path d="M1082 292 Q1065 255 1102 232 Q1114 186 1168 182 Q1218 145 1275 178 Q1298 224 1275 274 Q1242 325 1172 324 Q1112 330 1082 292 Z" fill="#22C55E"/>
+      <!-- Tree canopy bright lime highlights -->
+      <path d="M1112 246 Q1132 204 1176 202 Q1216 172 1258 198 Q1270 232 1242 256 Q1192 268 1148 258 Z" fill="#4ADE80"/>
+      <circle cx="1156" cy="222" r="18" fill="#A3E635" opacity="0.65"/>
+      <circle cx="1220" cy="206" r="22" fill="#A3E635" opacity="0.55"/>
+
+      <!-- Mid-height right bush & coral/lime botanical accents -->
+      <path d="M1092 548 Q1112 496 1158 508 Q1196 474 1242 504 Q1278 486 1300 526 L1300 610 L1085 610 Z" fill="#166534"/>
+      <path d="M1104 554 Q1125 512 1166 520 Q1200 492 1244 518 Q1278 508 1295 544 L1295 610 L1098 610 Z" fill="#22C55E"/>
+
+      <!-- Foreground Tropical Leaves & Blossoms (Bottom Right) -->
+      <path d="M1065 720 Q1095 655 1142 628 Q1128 678 1110 720 Z" fill="#F97316"/>
+      <path d="M1120 720 Q1148 642 1205 604 Q1185 668 1158 720 Z" fill="#FB7185"/>
+      <path d="M1168 720 Q1200 638 1265 612 Q1242 678 1218 720 Z" fill="#16A34A"/>
+      <path d="M1215 720 Q1235 668 1280 652 L1280 720 Z" fill="#84CC16"/>
+      <circle cx="1126" cy="645" r="7" fill="#FDE047"/>
+      <circle cx="1184" cy="624" r="6" fill="#FACC15"/>
+      <circle cx="1090" cy="672" r="5" fill="#FDE047"/>
+    </g>
+
+    <!-- Stylized Athletes Across the Scene -->
+    <!-- A. Left Court Footballer & Partner -->
+    <g>
+      <!-- Shadow -->
+      <ellipse cx="145" cy="488" rx="26" ry="7" fill="#171E6B" opacity="0.35"/>
+      <!-- Legs -->
+      <path d="M136 456 L124 484 L132 486 L144 460 Z" fill="#E69A72"/>
+      <path d="M148 456 L166 476 L159 481 L142 462 Z" fill="#D48158"/>
+      <!-- Shorts -->
+      <path d="M132 442 L154 442 L158 460 L130 460 Z" fill="#F8FAFC"/>
+      <!-- Coral jersey -->
+      <path d="M131 416 Q144 411 155 418 L154 444 L132 444 Z" fill="#F97316"/>
+      <!-- Arms -->
+      <path d="M132 420 L118 434 L124 439 L136 426 Z" fill="#E69A72"/>
+      <path d="M153 422 L168 432 L164 438 L150 428 Z" fill="#E69A72"/>
+      <!-- Head -->
+      <circle cx="143" cy="404" r="9.5" fill="#E69A72"/>
+      <path d="M134 401 Q143 391 153 400 Q147 397 135 403 Z" fill="#18184B"/>
+      <!-- Soccer ball -->
+      <circle cx="182" cy="476" r="10" fill="#FFFFFF" stroke="#18184B" stroke-width="1.5"/>
+      <polygon points="182,470 187,474 185,480 179,480 177,474" fill="#1E2578"/>
+
+      <!-- Partner nearby -->
+      <ellipse cx="222" cy="476" rx="18" ry="5" fill="#171E6B" opacity="0.3"/>
+      <path d="M214 448 L210 473 L217 474 L221 449 Z" fill="#D98B64"/>
+      <path d="M225 448 L232 472 L225 474 L219 450 Z" fill="#C4744E"/>
+      <path d="M212 436 L230 436 L232 450 L211 450 Z" fill="#1E293B"/>
+      <path d="M212 414 L230 414 L231 437 L211 437 Z" fill="#2DD4BF"/>
+      <circle cx="221" cy="403" r="8.5" fill="#D98B64"/>
+      <path d="M213 401 Q221 392 230 400 Z" fill="#18184B"/>
+    </g>
+
+    <!-- B. Opponent Across Net (Far Court) -->
+    <g>
+      <ellipse cx="705" cy="502" rx="22" ry="6" fill="#172578" opacity="0.3"/>
+      <!-- Legs -->
+      <path d="M697 472 L688 499 L695 501 L704 474 Z" fill="#E69A72"/>
+      <path d="M709 472 L720 498 L713 500 L703 474 Z" fill="#CE7B55"/>
+      <!-- Shorts -->
+      <path d="M693 458 L717 458 L719 474 L692 474 Z" fill="#FFFFFF"/>
+      <!-- Teal jersey -->
+      <path d="M693 433 Q705 428 717 433 L716 459 L694 459 Z" fill="#06B6D4"/>
+      <!-- Racket arm reaching up -->
+      <path d="M695 437 L676 420 L681 414 L698 430 Z" fill="#E69A72"/>
+      <!-- Racket -->
+      <line x1="678" y1="417" x2="668" y2="405" stroke="#18184B" stroke-width="3.5" stroke-linecap="round"/>
+      <ellipse cx="660" cy="395" rx="12" ry="16" transform="rotate(-35 660 395)" fill="url(#hc-rackmesh)" stroke="#38BDF8" stroke-width="3"/>
+      <!-- Right arm -->
+      <path d="M716 437 L731 448 L726 453 L713 443 Z" fill="#E69A72"/>
+      <!-- Head -->
+      <circle cx="705" cy="421" r="9" fill="#E69A72"/>
+      <path d="M696 418 Q705 409 714 418 Z" fill="#18184B"/>
+    </g>
+
+    <!-- C. Right Mid-Ground Player (Warm-up / Stretching) -->
+    <g>
+      <ellipse cx="892" cy="562" rx="24" ry="6.5" fill="#15803D" opacity="0.32"/>
+      <path d="M882 522 L866 558 L874 561 L891 526 Z" fill="#E89D77"/>
+      <path d="M895 522 L914 558 L906 561 L888 526 Z" fill="#CF7C55"/>
+      <path d="M878 504 L904 504 L907 526 L876 526 Z" fill="#1D4ED8"/>
+      <path d="M878 474 Q891 469 904 475 L903 505 L879 505 Z" fill="#F59E0B"/>
+      <path d="M880 478 L860 458 L866 452 L885 471 Z" fill="#E89D77"/>
+      <path d="M902 478 L924 456 L930 462 L907 485 Z" fill="#E89D77"/>
+      <circle cx="891" cy="461" r="10" fill="#E89D77"/>
+      <path d="M881 459 Q891 449 901 458 Z" fill="#18184B"/>
+    </g>
+
+    <!-- D. HERO FOREGROUND PLAYER (Center-Left, matching Layout.png iconic pose!) -->
+    <g>
+      <!-- Court shadow -->
+      <ellipse cx="520" cy="706" rx="74" ry="13" fill="#1A2478" opacity="0.34"/>
+
+      <!-- Left leg lunging back -->
+      <path d="M488 625 L438 702 L462 706 L512 634 Z" fill="#E69A72"/>
+      <!-- Right leg extended -->
+      <path d="M542 624 L592 698 L614 694 L568 620 Z" fill="#D5825A"/>
+      <!-- Sneakers -->
+      <path d="M432 698 Q448 692 465 702 L464 712 L426 710 Z" fill="#FFFFFF" stroke="#18184B" stroke-width="2"/>
+      <path d="M432 706 L464 708" stroke="#6366F1" stroke-width="3"/>
+      <path d="M588 694 Q605 688 624 696 L622 706 L584 704 Z" fill="#FFFFFF" stroke="#18184B" stroke-width="2"/>
+      <path d="M588 701 L622 702" stroke="#6366F1" stroke-width="3"/>
+
+      <!-- Golden-yellow flowing athletic shorts / skirt -->
+      <path d="M478 584 L556 584 Q585 630 595 662 Q552 678 518 666 Q476 672 456 648 Q465 612 478 584 Z" fill="url(#hc-shorts)"/>
+      <path d="M522 586 Q550 618 548 666 Q574 668 594 660 Q584 624 556 584 Z" fill="#D97706" opacity="0.45"/>
+
+      <!-- Left arm raised holding Racket -->
+      <path d="M490 500 L440 462 L448 446 L504 484 Z" fill="#E69A72"/>
+      <!-- Wristband -->
+      <rect x="434" y="448" width="14" height="10" rx="3" transform="rotate(-38 441 453)" fill="#FFFFFF"/>
+
+      <!-- Padel / Tennis Racket in Left Hand -->
+      <g transform="translate(412 414) rotate(-24)">
+        <!-- Handle -->
+        <rect x="-4" y="34" width="8" height="34" rx="3" fill="#18184B"/>
+        <rect x="-4" y="42" width="8" height="20" fill="#F8FAFC"/>
+        <!-- Throat -->
+        <path d="M-9 24 L0 36 L9 24" stroke="#7C3AED" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+        <!-- Head -->
+        <ellipse cx="0" cy="0" rx="24" ry="30" fill="#251F6E" fill-opacity="0.35" stroke="#A855F7" stroke-width="5.5"/>
+        <ellipse cx="0" cy="0" rx="21" ry="27" fill="url(#hc-rackmesh)" stroke="#DDD6FE" stroke-width="1.5"/>
+      </g>
+
+      <!-- Purple Athletic Jersey Torso -->
+      <path d="M484 494 Q520 478 558 494 L568 588 Q520 598 476 588 Z" fill="url(#hc-jersey)"/>
+      <!-- Jersey dynamic shoulder/side highlight -->
+      <path d="M485 496 Q510 484 530 492 L522 588 L477 588 Z" fill="#A855F7" opacity="0.4"/>
+      <!-- Jersey sleeve caps -->
+      <path d="M475 496 L496 490 L492 518 L470 512 Z" fill="#7E22CE"/>
+      <path d="M548 490 L574 498 L568 524 L544 514 Z" fill="#6D28D9"/>
+
+      <!-- Right Arm Reaching High Toward Ball -->
+      <path d="M552 496 L598 418 L615 426 L568 514 Z" fill="#E69A72"/>
+      <!-- Right Wristband & Hand -->
+      <rect x="598" y="410" width="15" height="9" rx="3" transform="rotate(28 605 414)" fill="#FFFFFF"/>
+      <path d="M604 410 Q610 396 620 400 Q624 410 614 419 Z" fill="#E69A72"/>
+
+      <!-- Hero Head & Headband -->
+      <path d="M510 472 L512 492 L530 492 L528 472 Z" fill="#D4815A"/>
+      <circle cx="518" cy="458" r="19" fill="#E69A72"/>
+      <!-- Dark hair & white headband -->
+      <path d="M499 456 Q497 434 520 434 Q540 434 538 456 Q526 446 510 450 Z" fill="#18184B"/>
+      <path d="M499 449 Q518 443 537 450 L536 458 Q518 451 500 457 Z" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Floating Neon-Lime Tennis/Padel Ball & Motion Arc -->
+    <g>
+      <path d="M564 334 Q594 340 612 362" stroke="#C8FF38" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round" opacity="0.8"/>
+      <circle cx="624" cy="378" r="14" fill="#C8FF38" stroke="#18184B" stroke-width="2"/>
+      <path d="M615 368 Q624 378 615 388" stroke="#FFFFFF" stroke-width="2" fill="none"/>
+      <path d="M633 368 Q624 378 633 388" stroke="#FFFFFF" stroke-width="2" fill="none"/>
+      <circle cx="619" cy="373" r="3.5" fill="#EAFF96" opacity="0.8"/>
+    </g>
+  </g>
+</svg>
