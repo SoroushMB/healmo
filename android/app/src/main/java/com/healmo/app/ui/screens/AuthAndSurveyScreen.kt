@@ -30,8 +30,10 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
@@ -710,8 +712,9 @@ private fun OnboardingSurveyStep(
 ) {
     val colors = HealmoTheme.colors
     val progress = when (state.surveyStep) {
-        1 -> 0.34f
-        2 -> 0.67f
+        1 -> 0.25f
+        2 -> 0.50f
+        3 -> 0.75f
         else -> 1f
     }
 
@@ -742,7 +745,7 @@ private fun OnboardingSurveyStep(
             }
 
             Text(
-                text = "گام ${HealmoRustBridge.toPersian(state.surveyStep)} از ${HealmoRustBridge.toPersian(3)}",
+                text = "گام ${HealmoRustBridge.toPersian(state.surveyStep)} از ${HealmoRustBridge.toPersian(4)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary,
             )
@@ -779,24 +782,114 @@ private fun OnboardingSurveyStep(
     when (state.surveyStep) {
         1 -> {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("نام و محدوده ورزشی شما", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                Text("نقش، نام و محدوده ورزشی شما", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 Text(
-                    text = "تا رویدادها و مجموعه‌های نزدیک محله شما را اولویت‌بندی کنیم.",
+                    text = "به‌عنوان ورزشکار یا پزشک ورزشی وارد شوید تا امکانات متناسب با شما فعال شود.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
             }
 
+            // Role Selector: ورزشکار vs پزشک ورزشی
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("athlete" to "ورزشکار", "doctor" to "پزشک ورزشی").forEach { (roleId, roleLabel) ->
+                    val active = state.surveyRole == roleId
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { viewModel.updateSurveyRole(roleId) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (active) colors.limeSoftBg else colors.surfaceInput,
+                        border = BorderStroke(1.5.dp, if (active) colors.limeAccentText else colors.border),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (roleId == "doctor") Icons.Rounded.MedicalServices else Icons.Rounded.Person,
+                                contentDescription = null,
+                                tint = if (active) colors.limeAccentText else colors.textMuted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = roleLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (active) colors.limeAccentText else colors.textSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+
             OutlinedTextField(
                 value = state.surveyFullName,
                 onValueChange = { viewModel.updateSurveyFullName(it) },
-                label = { Text("نام و نام خانوادگی") },
-                placeholder = { Text("مثلاً: آرمان کاظمی") },
+                label = { Text(if (state.surveyRole == "doctor") "نام و نام خانوادگی پزشک" else "نام و نام خانوادگی") },
+                placeholder = { Text(if (state.surveyRole == "doctor") "مثلاً: دکتر سارا مهرآیین" else "مثلاً: آرمان کاظمی") },
                 leadingIcon = { Icon(Icons.Rounded.Person, null, tint = colors.limeAccentText) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
             )
+
+            if (state.surveyRole == "doctor") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.surfaceInput,
+                    border = BorderStroke(1.dp, colors.limeSoftBorder),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.LocalHospital, null, tint = colors.limeAccentText, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "مشخصات نظام پزشکی و مطب",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.limeAccentText,
+                            )
+                        }
+                        OutlinedTextField(
+                            value = state.surveyDoctorCode,
+                            onValueChange = { viewModel.updateSurveyDoctorCode(it) },
+                            label = { Text("کد نظام پزشکی") },
+                            placeholder = { Text("مثلاً: IRMC-۱۸۴۲۰") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                        OutlinedTextField(
+                            value = state.surveyDoctorSpecialty,
+                            onValueChange = { viewModel.updateSurveyDoctorSpecialty(it) },
+                            label = { Text("تخصص پزشکی") },
+                            placeholder = { Text("متخصص طب ورزشی و ارتوپدی") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                        OutlinedTextField(
+                            value = state.surveyDoctorClinic,
+                            onValueChange = { viewModel.updateSurveyDoctorClinic(it) },
+                            label = { Text("نام کلینیک یا مطب") },
+                            placeholder = { Text("کلینیک تخصصی ورزش سعادت‌آباد") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    }
+                }
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -917,11 +1010,11 @@ private fun OnboardingSurveyStep(
             }
         }
 
-        else -> {
+        3 -> {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("هدف و سبک بازی شما", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 Text(
-                    text = "آخرین قدم برای دریافت پیشنهادهای اختصاصی و کد تخفیف ویژه.",
+                    text = "برنامه و پیشنهادهای تمرینی را دقیقاً با هدف ورزشی شما هماهنگ می‌کنیم.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
@@ -1026,6 +1119,105 @@ private fun OnboardingSurveyStep(
                 }
             }
         }
+
+        else -> {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("مشخصات زیست‌سنجی (اختیاری)", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                Text(
+                    text = "برای محاسبه دقیق ناحیه‌های ضربان قلب، کالری و شاخص آمادگی بدنی با موتور بومی Rust.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("مرد", "زن").forEach { g ->
+                    val active = state.surveyGender == g
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { viewModel.updateSurveyGender(g) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (active) colors.cobalt else colors.surfaceInput,
+                        border = BorderStroke(1.dp, if (active) colors.cobalt else colors.border),
+                    ) {
+                        Text(
+                            text = g,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) Color.White else colors.textSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.surveyAge,
+                    onValueChange = { viewModel.updateSurveyAge(it) },
+                    label = { Text("سن (سال)") },
+                    placeholder = { Text("۲۷") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                )
+                OutlinedTextField(
+                    value = state.surveyRestingHr,
+                    onValueChange = { viewModel.updateSurveyRestingHr(it) },
+                    label = { Text("ضربان استراحت") },
+                    placeholder = { Text("۵۸") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.surveyHeightCm,
+                    onValueChange = { viewModel.updateSurveyHeightCm(it) },
+                    label = { Text("قد (سانتی‌متر)") },
+                    placeholder = { Text("۱۷۸") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                )
+                OutlinedTextField(
+                    value = state.surveyWeightKg,
+                    onValueChange = { viewModel.updateSurveyWeightKg(it) },
+                    label = { Text("وزن (کیلوگرم)") },
+                    placeholder = { Text("۷۵") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                )
+            }
+
+            OutlinedTextField(
+                value = state.surveyInjuries,
+                onValueChange = { viewModel.updateSurveyInjuries(it) },
+                label = { Text("آسیب‌دیدگی یا محدودیت (اختیاری)") },
+                placeholder = { Text("مثلاً: بدون محدودیت") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            )
+        }
     }
 
     Row(
@@ -1045,7 +1237,7 @@ private fun OnboardingSurveyStep(
 
         Button(
             onClick = {
-                if (state.surveyStep < 3) viewModel.nextSurveyStep() else viewModel.submitSurvey()
+                if (state.surveyStep < 4) viewModel.nextSurveyStep() else viewModel.submitSurvey()
             },
             enabled = !state.submittingSurvey,
             modifier = Modifier
@@ -1061,12 +1253,12 @@ private fun OnboardingSurveyStep(
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onLime)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("در حال آماده‌سازی...", style = MaterialTheme.typography.labelLarge)
-            } else if (state.surveyStep < 3) {
+            } else if (state.surveyStep < 4) {
                 Text("ادامه", style = MaterialTheme.typography.labelLarge)
             } else {
                 Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("ذخیره و نمایش پیشنهادها", style = MaterialTheme.typography.labelLarge)
+                Text("ذخیره و ورود به هیلمو", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

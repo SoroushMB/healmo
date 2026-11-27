@@ -48,9 +48,11 @@ import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
@@ -1638,7 +1640,8 @@ enum class BottomNavRoute(
 ) {
     HOME("home", "خانه", Icons.Rounded.Home),
     EXPLORE("explore", "کاوش", Icons.Rounded.Explore),
-    NOTIFICATIONS("notifications", "اعلان‌ها", Icons.Rounded.Notifications),
+    PERFORMANCE("performance", "تمرین و تحلیل", Icons.Rounded.Insights),
+    CARE("care", "پزشک و خرید", Icons.Rounded.MedicalServices),
     PROFILE("profile", "پروفایل", Icons.Rounded.Person),
 }
 
@@ -1646,6 +1649,7 @@ enum class BottomNavRoute(
 fun HealmoBottomBar(
     currentRoute: String?,
     unreadCount: Int,
+    cartCount: Int = 0,
     onNavigate: (BottomNavRoute) -> Unit,
 ) {
     val colors = HealmoTheme.colors
@@ -1658,8 +1662,8 @@ fun HealmoBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BottomNavRoute.entries.forEach { tab ->
@@ -1669,9 +1673,10 @@ fun HealmoBottomBar(
 
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { onNavigate(tab) }
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -1680,9 +1685,14 @@ fun HealmoBottomBar(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = tint,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(23.dp),
                         )
-                        if (tab == BottomNavRoute.NOTIFICATIONS && unreadCount > 0) {
+                        val badgeCount = when (tab) {
+                            BottomNavRoute.CARE -> cartCount
+                            BottomNavRoute.HOME -> unreadCount
+                            else -> 0
+                        }
+                        if (badgeCount > 0) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -1694,7 +1704,7 @@ fun HealmoBottomBar(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = HealmoRustBridge.toPersian(unreadCount),
+                                    text = HealmoRustBridge.toPersian(badgeCount),
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
                                     color = colors.onLime,
@@ -1705,8 +1715,11 @@ fun HealmoBottomBar(
                     Text(
                         text = tab.label,
                         style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                         color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

@@ -59,3 +59,68 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+@keyframes healmoDrawStroke {
+  from {
+    stroke-dashoffset: var(--dash-length, 1200);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes healmoFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes healmoBarRise {
+  from {
+    transform: scaleY(0.06);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.healmo-chart-line {
+  stroke-dasharray: var(--dash-length, 1200);
+  stroke-dashoffset: 0;
+  animation: healmoDrawStroke 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.healmo-chart-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: healmoBarRise 650ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.healmo-fade-up {
+  animation: healmoFadeSlideUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .healmo-chart-line,
+  .healmo-chart-bar,
+  .healmo-fade-up {
+    animation: none !important;
+  }
+}
+
+/* MapLibre GL RTL & Peyda integration */
+.maplibregl-map {
+  font-family: var(--font-peyda), "Peyda", Tahoma, sans-serif !important;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  direction: ltr;
+}

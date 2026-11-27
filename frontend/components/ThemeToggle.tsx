@@ -5,7 +5,7 @@ import { Moon, Sun } from "lucide-react";
 import { useHealmo } from "./HealmoProvider";
 
 interface ThemeToggleProps {
-  variant?: "segmented" | "pill";
+  variant?: "segmented" | "pill" | "icon";
   className?: string;
 }
 
@@ -14,6 +14,24 @@ export function ThemeToggle({
   className = "",
 }: ThemeToggleProps) {
   const { theme, setTheme, toggleTheme } = useHealmo();
+
+  if (variant === "icon") {
+    const isDark = theme === "dark";
+    return (
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={isDark ? "تغییر به حالت روشن" : "تغییر به حالت تیره"}
+        className={`w-9 h-9 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#84CC16] active:scale-95 transition flex items-center justify-center dark:border-white/10 dark:bg-[#1A1D24] dark:text-white ${className}`}
+      >
+        {isDark ? (
+          <Sun className="w-4 h-4 text-[#C7F636]" />
+        ) : (
+          <Moon className="w-4 h-4 text-[#3F6212]" />
+        )}
+      </button>
+    );
+  }
 
   if (variant === "pill") {
     const isDark = theme === "dark";

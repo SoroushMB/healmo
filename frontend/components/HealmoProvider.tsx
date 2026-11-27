@@ -14,6 +14,7 @@ import {
   healmoApi,
   subscribeOfflineState,
 } from "@/lib/api";
+import { loadGearCart, VAULT_UPDATED_EVENT } from "@/lib/local-vault";
 import type {
   Activity,
   CustomizedOffer,
@@ -52,6 +53,9 @@ interface HealmoContextValue {
   logout: () => Promise<void>;
   user: User | null;
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
+  updateUserState: (nextUser: User) => void;
+  refreshUser: () => Promise<User | null>;
+  cartCount: number;
   activeCity: string;
   setActiveCity: (city: string) => void;
   unreadCount: number;
@@ -106,6 +110,29 @@ export function HealmoProvider({ children }: { children: React.ReactNode }) {
   const [hostModalOpen, setHostModalOpen] = useState<boolean>(false);
   const [lastHostedActivity, setLastHostedActivity] =
     useState<Activity | null>(null);
+  const [cartCount, setCartCount] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    const syncCartCount = async () => {
+      try {
+        const items = await loadGearCart();
+        if (!active) return;
+        setCartCount(items.reduce((sum, item) => sum + item.quantity, 0));
+      } catch {
+        // Ignore vault errors
+      }
+    };
+    void syncCartCount();
+    const handler = () => {
+      void syncCartCount();
+    };
+    window.addEventListener(VAULT_UPDATED_EVENT, handler);
+    return () => {
+      active = false;
+      window.removeEventListener(VAULT_UPDATED_EVENT, handler);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -312,6 +339,30 @@ export function HealmoProvider({ children }: { children: React.ReactNode }) {
     setUnreadCount((c) => c + 1);
   }, []);
 
+  const updateUserState = useCallback((nextUser: User) => {
+    setUser(nextUser);
+    if (nextUser?.city) {
+      setActiveCityState(nextUser.city);
+    }
+  }, []);
+
+  const refreshUser = useCallback(async (): Promise<User | null> => {
+    try {
+      const { data } = await healmoApi.getMe();
+      setUser(data.user);
+      if (data.user?.city) {
+        setActiveCityState(data.user.city);
+      }
+      if (typeof data.unread_count === "number") {
+        setUnreadCount(data.unread_count);
+      }
+      setSurvey(data.survey || null);
+      return data.user;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const value = useMemo<HealmoContextValue>(
     () => ({
       theme,
@@ -331,6 +382,9 @@ export function HealmoProvider({ children }: { children: React.ReactNode }) {
       logout,
       user,
       setUser,
+      updateUserState,
+      refreshUser,
+      cartCount,
       activeCity,
       setActiveCity,
       unreadCount,
@@ -367,6 +421,9 @@ export function HealmoProvider({ children }: { children: React.ReactNode }) {
       completeSurvey,
       logout,
       user,
+      updateUserState,
+      refreshUser,
+      cartCount,
       activeCity,
       setActiveCity,
       unreadCount,

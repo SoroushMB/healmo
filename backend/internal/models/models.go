@@ -1,22 +1,51 @@
 package models
 
+const (
+	TrainingModeEnduranceGPS        = "endurance_gps"
+	TrainingModeHIITTabata          = "hiit_tabata"
+	TrainingModeRacketCourt         = "racket_court"
+	TrainingModeStrengthHypertrophy = "strength_hypertrophy"
+	TrainingModeMobilityRecovery    = "mobility_recovery"
+	TrainingModeRehabPhysio         = "rehab_physio"
+)
+
+var ValidTrainingModes = []string{
+	TrainingModeEnduranceGPS,
+	TrainingModeHIITTabata,
+	TrainingModeRacketCourt,
+	TrainingModeStrengthHypertrophy,
+	TrainingModeMobilityRecovery,
+	TrainingModeRehabPhysio,
+}
+
+func IsValidTrainingMode(mode string) bool {
+	for _, m := range ValidTrainingModes {
+		if mode == m {
+			return true
+		}
+	}
+	return false
+}
+
 type User struct {
-	ID                  int64    `json:"id"`
-	Email               string   `json:"email"`
-	FullName            string   `json:"full_name"`
-	City                string   `json:"city"`
-	Bio                 string   `json:"bio"`
-	AvatarURL           string   `json:"avatar_url"`
-	BannerURL           string   `json:"banner_url"`
-	OnboardingCompleted bool     `json:"onboarding_completed"`
-	SurveyCompleted     bool     `json:"survey_completed"`
-	PreferredSports     []string `json:"preferred_sports"`
-	Goal                string   `json:"goal"`
-	PreferredTime       string   `json:"preferred_time"`
-	LevelLabel          string   `json:"level_label"`
-	WeeklyFrequency     int      `json:"weekly_frequency"`
-	CreatedAt           string   `json:"created_at,omitempty"`
-	UpdatedAt           string   `json:"updated_at,omitempty"`
+	ID                  int64          `json:"id"`
+	Email               string         `json:"email"`
+	FullName            string         `json:"full_name"`
+	City                string         `json:"city"`
+	Bio                 string         `json:"bio"`
+	AvatarURL           string         `json:"avatar_url"`
+	BannerURL           string         `json:"banner_url"`
+	Role                string         `json:"role"`
+	DoctorProfile       *DoctorProfile `json:"doctor_profile,omitempty"`
+	OnboardingCompleted bool           `json:"onboarding_completed"`
+	SurveyCompleted     bool           `json:"survey_completed"`
+	PreferredSports     []string       `json:"preferred_sports"`
+	Goal                string         `json:"goal"`
+	PreferredTime       string         `json:"preferred_time"`
+	LevelLabel          string         `json:"level_label"`
+	WeeklyFrequency     int            `json:"weekly_frequency"`
+	CreatedAt           string         `json:"created_at,omitempty"`
+	UpdatedAt           string         `json:"updated_at,omitempty"`
 }
 
 type UserSurvey struct {
@@ -99,15 +128,32 @@ type LogoutResponse struct {
 }
 
 type SubmitSurveyRequest struct {
-	FullName        string   `json:"full_name"`
-	City            string   `json:"city"`
-	PreferredSports []string `json:"preferred_sports"`
-	FavoriteSports  []string `json:"favorite_sports"`
-	Goal            string   `json:"goal"`
-	PreferredTime   string   `json:"preferred_time"`
-	LevelLabel      string   `json:"level_label"`
-	SkillLevel      string   `json:"skill_level"`
-	WeeklyFrequency int      `json:"weekly_frequency"`
+	FullName             string   `json:"full_name"`
+	City                 string   `json:"city"`
+	Role                 string   `json:"role,omitempty"`
+	MedicalCouncilCode   string   `json:"medical_council_code,omitempty"`
+	Specialty            string   `json:"specialty,omitempty"`
+	ClinicName           string   `json:"clinic_name,omitempty"`
+	DoctorBio            string   `json:"doctor_bio,omitempty"`
+	SupportedSports      []string `json:"supported_sports,omitempty"`
+	ConsultationFeeToman *int     `json:"consultation_fee_toman,omitempty"`
+	YearsExperience      *int     `json:"years_experience,omitempty"`
+	AcceptsEmergency     *bool    `json:"accepts_emergency,omitempty"`
+	PreferredSports      []string `json:"preferred_sports"`
+	FavoriteSports       []string `json:"favorite_sports"`
+	Goal                 string   `json:"goal"`
+	PreferredTime        string   `json:"preferred_time"`
+	LevelLabel           string   `json:"level_label"`
+	SkillLevel           string   `json:"skill_level"`
+	WeeklyFrequency      int      `json:"weekly_frequency"`
+	Age                  *int     `json:"age,omitempty"`
+	Gender               string   `json:"gender,omitempty"`
+	HeightCM             *float64 `json:"height_cm,omitempty"`
+	WeightKG             *float64 `json:"weight_kg,omitempty"`
+	RestingHR            *int     `json:"resting_hr,omitempty"`
+	Injuries             []string `json:"injuries,omitempty"`
+	DailyStepsGoal       *int     `json:"daily_steps_goal,omitempty"`
+	DailyWaterGoalML     *int     `json:"daily_water_goal_ml,omitempty"`
 }
 
 type SubmitSurveyResponse struct {
@@ -380,4 +426,604 @@ type BadgesResponse struct {
 
 type ErrorResponse struct {
 	Error string `json:"error"`
+}
+
+type HRZoneBand struct {
+	Zone     string `json:"zone"`
+	Label    string `json:"label"`
+	MinBPM   int    `json:"min_bpm"`
+	MaxBPM   int    `json:"max_bpm"`
+	Minutes  int    `json:"minutes"`
+	Percent  int    `json:"percent"`
+	ColorHex string `json:"color_hex"`
+}
+
+type HealthProfile struct {
+	UserID                  int64        `json:"user_id"`
+	Age                     int          `json:"age"`
+	Gender                  string       `json:"gender"`
+	HeightCM                float64      `json:"height_cm"`
+	WeightKG                float64      `json:"weight_kg"`
+	TargetWeightKG          float64      `json:"target_weight_kg"`
+	RestingHR               int          `json:"resting_hr"`
+	MaxHR                   int          `json:"max_hr"`
+	VO2MaxEst               float64      `json:"vo2max_est"`
+	Injuries                []string     `json:"injuries"`
+	WeeklyDistanceGoalKM    float64      `json:"weekly_distance_goal_km"`
+	WeeklyActiveMinutesGoal int          `json:"weekly_active_minutes_goal"`
+	DailyStepsGoal          int          `json:"daily_steps_goal"`
+	DailyWaterGoalML        int          `json:"daily_water_goal_ml"`
+	BMI                     float64      `json:"bmi"`
+	BMICategory             string       `json:"bmi_category"`
+	BMR                     int          `json:"bmr"`
+	HRZones                 []HRZoneBand `json:"hr_zones"`
+	UpdatedAt               string       `json:"updated_at,omitempty"`
+}
+
+type DailyHealthLog struct {
+	ID              int64   `json:"id"`
+	UserID          int64   `json:"user_id"`
+	LogDate         string  `json:"log_date"`
+	DateLabel       string  `json:"date_label"`
+	WeightKG        float64 `json:"weight_kg"`
+	SleepHours      float64 `json:"sleep_hours"`
+	SleepQuality    int     `json:"sleep_quality"`
+	WaterML         int     `json:"water_ml"`
+	StepsCount      int     `json:"steps_count"`
+	MoodLevel       int     `json:"mood_level"`
+	SorenessLevel   int     `json:"soreness_level"`
+	StressLevel     int     `json:"stress_level"`
+	RestingHR       int     `json:"resting_hr"`
+	ReadinessScore  int     `json:"readiness_score"`
+	ReadinessLabel  string  `json:"readiness_label"`
+	ReadinessAdvice string  `json:"readiness_advice"`
+	Notes           string  `json:"notes"`
+	CreatedAt       string  `json:"created_at,omitempty"`
+}
+
+type RoutePoint struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Elev    float64 `json:"elev"`
+	HR      int     `json:"hr"`
+	PaceSec int     `json:"pace_sec"`
+	DistKM  float64 `json:"dist_km"`
+}
+
+type WorkoutSplit struct {
+	SplitIndex   int     `json:"split_index"`
+	Label        string  `json:"label"`
+	DistanceKM   float64 `json:"distance_km"`
+	DurationSec  int     `json:"duration_sec"`
+	PaceSecPerKM int     `json:"pace_sec_per_km"`
+	AvgHR        int     `json:"avg_hr"`
+	ElevDiffM    int     `json:"elev_diff_m"`
+}
+
+type TabataConfig struct {
+	PresetID     *int64   `json:"preset_id,omitempty"`
+	PrepareSec   int      `json:"prepare_sec"`
+	WorkSec      int      `json:"work_sec"`
+	RestSec      int      `json:"rest_sec"`
+	Rounds       int      `json:"rounds"`
+	Cycles       int      `json:"cycles"`
+	CycleRestSec int      `json:"cycle_rest_sec"`
+	Exercises    []string `json:"exercises"`
+}
+
+type WorkoutLog struct {
+	ID                 int64          `json:"id"`
+	UserID             int64          `json:"user_id"`
+	WorkoutType        string         `json:"workout_type"`
+	TrainingMode       string         `json:"training_mode,omitempty"`
+	TelemetrySessionID *int64         `json:"telemetry_session_id,omitempty"`
+	Title              string         `json:"title"`
+	Sport              string         `json:"sport"`
+	DateLabel          string         `json:"date_label"`
+	RecordedAt         string         `json:"recorded_at"`
+	DurationSec        int            `json:"duration_sec"`
+	DistanceKM         float64        `json:"distance_km"`
+	ElevationGainM     int            `json:"elevation_gain_m"`
+	CaloriesKCAL       int            `json:"calories_kcal"`
+	AvgPaceSecPerKM    int            `json:"avg_pace_sec_per_km"`
+	AvgHR              int            `json:"avg_hr"`
+	MaxHR              int            `json:"max_hr"`
+	Cadence            int            `json:"cadence"`
+	RPE                int            `json:"rpe"`
+	FeelingLabel       string         `json:"feeling_label"`
+	GearName           string         `json:"gear_name"`
+	SegmentName        string         `json:"segment_name"`
+	TabataConfig       *TabataConfig  `json:"tabata_config,omitempty"`
+	HRZones            []HRZoneBand   `json:"hr_zones"`
+	Splits             []WorkoutSplit `json:"splits"`
+	RoutePoints        []RoutePoint   `json:"route_points"`
+	KudosCount         int            `json:"kudos_count"`
+	KudosGiven         bool           `json:"kudos_given"`
+	Notes              string         `json:"notes"`
+}
+
+type TabataPreset struct {
+	ID            int64    `json:"id"`
+	UserID        *int64   `json:"user_id,omitempty"`
+	IsSystem      bool     `json:"is_system"`
+	Title         string   `json:"title"`
+	Subtitle      string   `json:"subtitle"`
+	SportFocus    string   `json:"sport_focus"`
+	PrepareSec    int      `json:"prepare_sec"`
+	WorkSec       int      `json:"work_sec"`
+	RestSec       int      `json:"rest_sec"`
+	Rounds        int      `json:"rounds"`
+	Cycles        int      `json:"cycles"`
+	CycleRestSec  int      `json:"cycle_rest_sec"`
+	TotalSec      int      `json:"total_sec"`
+	Exercises     []string `json:"exercises"`
+	EstimatedKCAL int      `json:"estimated_kcal"`
+	CreatedAt     string   `json:"created_at,omitempty"`
+}
+
+type DailySeriesPoint struct {
+	Date           string  `json:"date"`
+	DateLabel      string  `json:"date_label"`
+	DistanceKM     float64 `json:"distance_km"`
+	ActiveMinutes  int     `json:"active_minutes"`
+	CaloriesKCAL   int     `json:"calories_kcal"`
+	WorkoutsCount  int     `json:"workouts_count"`
+	ReadinessScore int     `json:"readiness_score"`
+	SleepHours     float64 `json:"sleep_hours"`
+	WaterML        int     `json:"water_ml"`
+	StepsCount     int     `json:"steps_count"`
+	WeightKG       float64 `json:"weight_kg"`
+	RestingHR      int     `json:"resting_hr"`
+}
+
+type SportBreakdownItem struct {
+	Sport         string  `json:"sport"`
+	WorkoutsCount int     `json:"workouts_count"`
+	TotalMinutes  int     `json:"total_minutes"`
+	DistanceKM    float64 `json:"distance_km"`
+	CaloriesKCAL  int     `json:"calories_kcal"`
+	Percent       int     `json:"percent"`
+	ColorHex      string  `json:"color_hex"`
+}
+
+type PersonalRecord struct {
+	Key        string `json:"key"`
+	Title      string `json:"title"`
+	ValueLabel string `json:"value_label"`
+	Sport      string `json:"sport"`
+	DateLabel  string `json:"date_label"`
+	WorkoutID  *int64 `json:"workout_id,omitempty"`
+}
+
+type WeeklySummary struct {
+	DistanceKM               float64 `json:"distance_km"`
+	DistanceGoalKM           float64 `json:"distance_goal_km"`
+	DistanceProgressPct      int     `json:"distance_progress_pct"`
+	ActiveMinutes            int     `json:"active_minutes"`
+	ActiveMinutesGoal        int     `json:"active_minutes_goal"`
+	ActiveMinutesProgressPct int     `json:"active_minutes_progress_pct"`
+	WorkoutsCount            int     `json:"workouts_count"`
+	CaloriesKCAL             int     `json:"calories_kcal"`
+	ElevationGainM           int     `json:"elevation_gain_m"`
+	AvgReadinessScore        int     `json:"avg_readiness_score"`
+	CurrentStreakDays        int     `json:"current_streak_days"`
+}
+
+type PerformanceDashboardResponse struct {
+	Range           string               `json:"range"`
+	HealthProfile   HealthProfile        `json:"health_profile"`
+	LatestDailyLog  DailyHealthLog       `json:"latest_daily_log"`
+	DailyLogs       []DailyHealthLog     `json:"daily_logs"`
+	WeeklySummary   WeeklySummary        `json:"weekly_summary"`
+	DailySeries     []DailySeriesPoint   `json:"daily_series"`
+	SportBreakdown  []SportBreakdownItem `json:"sport_breakdown"`
+	PersonalRecords []PersonalRecord     `json:"personal_records"`
+	RecentWorkouts  []WorkoutLog         `json:"recent_workouts"`
+	TabataPresets   []TabataPreset       `json:"tabata_presets"`
+}
+
+type UpdateHealthProfileRequest struct {
+	Age                     *int      `json:"age"`
+	Gender                  *string   `json:"gender"`
+	HeightCM                *float64  `json:"height_cm"`
+	WeightKG                *float64  `json:"weight_kg"`
+	TargetWeightKG          *float64  `json:"target_weight_kg"`
+	RestingHR               *int      `json:"resting_hr"`
+	MaxHR                   *int      `json:"max_hr"`
+	VO2MaxEst               *float64  `json:"vo2max_est"`
+	Injuries                *[]string `json:"injuries"`
+	WeeklyDistanceGoalKM    *float64  `json:"weekly_distance_goal_km"`
+	WeeklyActiveMinutesGoal *int      `json:"weekly_active_minutes_goal"`
+	DailyStepsGoal          *int      `json:"daily_steps_goal"`
+	DailyWaterGoalML        *int      `json:"daily_water_goal_ml"`
+}
+
+type UpdateHealthProfileResponse struct {
+	HealthProfile HealthProfile `json:"health_profile"`
+	Message       string        `json:"message"`
+}
+
+type LogDailyHealthRequest struct {
+	LogDate       string   `json:"log_date"`
+	DateLabel     string   `json:"date_label"`
+	WeightKG      *float64 `json:"weight_kg"`
+	SleepHours    *float64 `json:"sleep_hours"`
+	SleepQuality  *int     `json:"sleep_quality"`
+	WaterML       *int     `json:"water_ml"`
+	StepsCount    *int     `json:"steps_count"`
+	MoodLevel     *int     `json:"mood_level"`
+	SorenessLevel *int     `json:"soreness_level"`
+	StressLevel   *int     `json:"stress_level"`
+	RestingHR     *int     `json:"resting_hr"`
+	Notes         *string  `json:"notes"`
+}
+
+type LogDailyHealthResponse struct {
+	DailyLog      DailyHealthLog `json:"daily_log"`
+	HealthProfile HealthProfile  `json:"health_profile"`
+	Message       string         `json:"message"`
+}
+
+type WorkoutsResponse struct {
+	Workouts []WorkoutLog `json:"workouts"`
+	Total    int          `json:"total"`
+}
+
+type WorkoutDetailResponse struct {
+	Workout WorkoutLog `json:"workout"`
+}
+
+type CreateWorkoutRequest struct {
+	WorkoutType        string         `json:"workout_type"`
+	TrainingMode       string         `json:"training_mode,omitempty"`
+	TelemetrySessionID *int64         `json:"telemetry_session_id,omitempty"`
+	Title              string         `json:"title"`
+	Sport              string         `json:"sport"`
+	DateLabel          string         `json:"date_label"`
+	RecordedAt         string         `json:"recorded_at"`
+	DurationSec        int            `json:"duration_sec"`
+	DistanceKM         float64        `json:"distance_km"`
+	ElevationGainM     int            `json:"elevation_gain_m"`
+	CaloriesKCAL       int            `json:"calories_kcal"`
+	AvgPaceSecPerKM    int            `json:"avg_pace_sec_per_km"`
+	AvgHR              int            `json:"avg_hr"`
+	MaxHR              int            `json:"max_hr"`
+	Cadence            int            `json:"cadence"`
+	RPE                int            `json:"rpe"`
+	FeelingLabel       string         `json:"feeling_label"`
+	GearName           string         `json:"gear_name"`
+	SegmentName        string         `json:"segment_name"`
+	TabataConfig       *TabataConfig  `json:"tabata_config"`
+	HRZones            []HRZoneBand   `json:"hr_zones"`
+	Splits             []WorkoutSplit `json:"splits"`
+	RoutePoints        []RoutePoint   `json:"route_points"`
+	Notes              string         `json:"notes"`
+}
+
+type CreateWorkoutResponse struct {
+	Workout WorkoutLog `json:"workout"`
+	Message string     `json:"message"`
+}
+
+type ToggleKudosResponse struct {
+	WorkoutID  int64  `json:"workout_id"`
+	KudosGiven bool   `json:"kudos_given"`
+	KudosCount int    `json:"kudos_count"`
+	Message    string `json:"message"`
+}
+
+type CreateTabataPresetRequest struct {
+	Title         string   `json:"title"`
+	Subtitle      string   `json:"subtitle"`
+	SportFocus    string   `json:"sport_focus"`
+	PrepareSec    int      `json:"prepare_sec"`
+	WorkSec       int      `json:"work_sec"`
+	RestSec       int      `json:"rest_sec"`
+	Rounds        int      `json:"rounds"`
+	Cycles        int      `json:"cycles"`
+	CycleRestSec  int      `json:"cycle_rest_sec"`
+	Exercises     []string `json:"exercises"`
+	EstimatedKCAL int      `json:"estimated_kcal"`
+}
+
+type CreateTabataPresetResponse struct {
+	Preset  TabataPreset `json:"preset"`
+	Message string       `json:"message"`
+}
+
+
+type DoctorProfile struct {
+	UserID               int64    `json:"user_id"`
+	FullName             string   `json:"full_name,omitempty"`
+	Email                string   `json:"email,omitempty"`
+	MedicalCouncilCode   string   `json:"medical_council_code"`
+	Specialty            string   `json:"specialty"`
+	ClinicName           string   `json:"clinic_name"`
+	City                 string   `json:"city"`
+	Bio                  string   `json:"bio"`
+	SupportedSports      []string `json:"supported_sports"`
+	YearsExperience      int      `json:"years_experience"`
+	ConsultationFeeToman int      `json:"consultation_fee_toman"`
+	ConsultationFeeLabel string   `json:"consultation_fee_label,omitempty"`
+	Rating               float64  `json:"rating"`
+	IsVerified           bool     `json:"is_verified"`
+	AcceptsEmergency     bool     `json:"accepts_emergency"`
+	AvatarURL            string   `json:"avatar_url"`
+	UpdatedAt            string   `json:"updated_at,omitempty"`
+}
+
+type RegisterDoctorRequest struct {
+	FullName             string   `json:"full_name,omitempty"`
+	MedicalCouncilCode   string   `json:"medical_council_code"`
+	Specialty            string   `json:"specialty"`
+	ClinicName           string   `json:"clinic_name"`
+	City                 string   `json:"city"`
+	Bio                  string   `json:"bio"`
+	SupportedSports      []string `json:"supported_sports"`
+	YearsExperience      int      `json:"years_experience"`
+	ConsultationFeeToman int      `json:"consultation_fee_toman"`
+	AcceptsEmergency     *bool    `json:"accepts_emergency,omitempty"`
+	AvatarURL            string   `json:"avatar_url,omitempty"`
+}
+
+type RegisterDoctorResponse struct {
+	User          User          `json:"user"`
+	DoctorProfile DoctorProfile `json:"doctor_profile"`
+	Message       string        `json:"message"`
+}
+
+type DoctorsListResponse struct {
+	Doctors []DoctorProfile `json:"doctors"`
+	Total   int             `json:"total"`
+}
+
+type VitalSample struct {
+	TimestampSec int     `json:"timestamp_sec"`
+	HR           int     `json:"hr"`
+	SpO2         float64 `json:"spo2"`
+	GForce       float64 `json:"g_force"`
+	Cadence      int     `json:"cadence,omitempty"`
+	SpeedKMH     float64 `json:"speed_kmh,omitempty"`
+	Lat          float64 `json:"lat,omitempty"`
+	Lng          float64 `json:"lng,omitempty"`
+}
+
+type SensorPermissionsSnapshot struct {
+	Granted   bool `json:"granted,omitempty"`
+	Location  bool `json:"location"`
+	Motion    bool `json:"motion"`
+	HeartRate bool `json:"heart_rate"`
+	Activity  bool `json:"activity"`
+}
+
+func (s SensorPermissionsSnapshot) HasAnyPermission() bool {
+	return s.Granted || s.Location || s.Motion || s.HeartRate || s.Activity
+}
+
+type TelemetrySession struct {
+	ID                int64                     `json:"id"`
+	UserID            int64                     `json:"user_id"`
+	ClientLocalID     string                    `json:"client_local_id"`
+	WorkoutID         *int64                    `json:"workout_id,omitempty"`
+	TrainingMode      string                    `json:"training_mode"`
+	Sport             string                    `json:"sport"`
+	Title             string                    `json:"title"`
+	StartedAt         string                    `json:"started_at"`
+	EndedAt           string                    `json:"ended_at"`
+	DurationSec       int                       `json:"duration_sec"`
+	SensorPermissions SensorPermissionsSnapshot `json:"sensor_permissions"`
+	AvgHR             int                       `json:"avg_hr"`
+	MaxHR             int                       `json:"max_hr"`
+	EstSpO2           float64                   `json:"est_spo2"`
+	PeakGForce        float64                   `json:"peak_g_force"`
+	AvgCadence        int                       `json:"avg_cadence"`
+	StepsCount        int                       `json:"steps_count"`
+	DistanceKM        float64                   `json:"distance_km"`
+	CaloriesKCAL      int                       `json:"calories_kcal"`
+	StrainScore       int                       `json:"strain_score"`
+	AnomalyDetected   bool                      `json:"anomaly_detected"`
+	AnomalySummary    string                    `json:"anomaly_summary"`
+	VitalSamples      []VitalSample             `json:"vital_samples"`
+	SummaryMetrics    map[string]any            `json:"summary_metrics"`
+	DeviceSource      string                    `json:"device_source"`
+	CreatedAt         string                    `json:"created_at,omitempty"`
+}
+
+type SyncTelemetrySessionInput struct {
+	ClientLocalID     string                    `json:"client_local_id"`
+	WorkoutID         *int64                    `json:"workout_id,omitempty"`
+	TrainingMode      string                    `json:"training_mode"`
+	Sport             string                    `json:"sport"`
+	Title             string                    `json:"title"`
+	StartedAt         string                    `json:"started_at"`
+	EndedAt           string                    `json:"ended_at"`
+	DurationSec       int                       `json:"duration_sec"`
+	SensorPermissions SensorPermissionsSnapshot `json:"sensor_permissions"`
+	AvgHR             int                       `json:"avg_hr"`
+	MaxHR             int                       `json:"max_hr"`
+	EstSpO2           float64                   `json:"est_spo2"`
+	PeakGForce        float64                   `json:"peak_g_force"`
+	AvgCadence        int                       `json:"avg_cadence"`
+	StepsCount        int                       `json:"steps_count"`
+	DistanceKM        float64                   `json:"distance_km"`
+	CaloriesKCAL      int                       `json:"calories_kcal"`
+	StrainScore       int                       `json:"strain_score"`
+	AnomalyDetected   bool                      `json:"anomaly_detected"`
+	AnomalySummary    string                    `json:"anomaly_summary"`
+	VitalSamples      []VitalSample             `json:"vital_samples"`
+	SummaryMetrics    map[string]any            `json:"summary_metrics"`
+	DeviceSource      string                    `json:"device_source"`
+	CreateWorkout     bool                      `json:"create_workout,omitempty"`
+	RPE               int                       `json:"rpe,omitempty"`
+	Notes             string                    `json:"notes,omitempty"`
+}
+
+type SyncTelemetryRequest struct {
+	Sessions []SyncTelemetrySessionInput `json:"sessions"`
+}
+
+type SyncTelemetryResponse struct {
+	SyncedCount int                `json:"synced_count"`
+	Sessions    []TelemetrySession `json:"sessions"`
+	Message     string             `json:"message"`
+}
+
+type TelemetryListResponse struct {
+	Sessions []TelemetrySession `json:"sessions"`
+	Total    int                `json:"total"`
+}
+
+type WorkoutGearItem struct {
+	ID                 int64    `json:"id"`
+	Slug               string   `json:"slug"`
+	Name               string   `json:"name"`
+	Brand              string   `json:"brand"`
+	Category           string   `json:"category"`
+	Sport              string   `json:"sport"`
+	TrainingModes      []string `json:"training_modes"`
+	InjuryTags         []string `json:"injury_tags"`
+	PriceToman         int      `json:"price_toman"`
+	OriginalPriceToman int      `json:"original_price_toman"`
+	PriceLabel         string   `json:"price_label"`
+	Rating             float64  `json:"rating"`
+	StockCount         int      `json:"stock_count"`
+	BadgeLabel         string   `json:"badge_label"`
+	WhyNeeded          string   `json:"why_needed"`
+	Features           []string `json:"features"`
+	ImageURL           string   `json:"image_url"`
+}
+
+type GearListResponse struct {
+	Items []WorkoutGearItem `json:"items"`
+	Total int               `json:"total"`
+}
+
+type GearOrderItem struct {
+	GearID         int64  `json:"gear_id"`
+	Quantity       int    `json:"quantity"`
+	Name           string `json:"name,omitempty"`
+	UnitPriceToman int    `json:"unit_price_toman,omitempty"`
+	SubtotalToman  int    `json:"subtotal_toman,omitempty"`
+	PriceLabel     string `json:"price_label,omitempty"`
+	ImageURL       string `json:"image_url,omitempty"`
+}
+
+type CreateGearOrderRequest struct {
+	TrainingMode    string          `json:"training_mode,omitempty"`
+	City            string          `json:"city"`
+	ShippingAddress string          `json:"shipping_address"`
+	Notes           string          `json:"notes,omitempty"`
+	Items           []GearOrderItem `json:"items"`
+}
+
+type GearOrder struct {
+	ID              int64           `json:"id"`
+	UserID          int64           `json:"user_id"`
+	TrainingMode    string          `json:"training_mode"`
+	TotalToman      int             `json:"total_toman"`
+	TotalLabel      string          `json:"total_label"`
+	City            string          `json:"city"`
+	ShippingAddress string          `json:"shipping_address"`
+	Notes           string          `json:"notes"`
+	Status          string          `json:"status"`
+	Items           []GearOrderItem `json:"items"`
+	CreatedAt       string          `json:"created_at,omitempty"`
+}
+
+type CreateGearOrderResponse struct {
+	Order   GearOrder `json:"order"`
+	Message string    `json:"message"`
+}
+
+type GearOrdersResponse struct {
+	Orders []GearOrder `json:"orders"`
+	Total  int         `json:"total"`
+}
+
+type InjuryReport struct {
+	ID                     int64             `json:"id"`
+	AthleteUserID          int64             `json:"athlete_user_id"`
+	AthleteName            string            `json:"athlete_name,omitempty"`
+	AthleteEmail           string            `json:"athlete_email,omitempty"`
+	AthleteCity            string            `json:"athlete_city,omitempty"`
+	DoctorUserID           int64             `json:"doctor_user_id"`
+	DoctorName             string            `json:"doctor_name,omitempty"`
+	DoctorSpecialty        string            `json:"doctor_specialty,omitempty"`
+	ClinicName             string            `json:"clinic_name,omitempty"`
+	TelemetrySessionID     *int64            `json:"telemetry_session_id,omitempty"`
+	ClientLocalID          string            `json:"client_local_id,omitempty"`
+	TrainingMode           string            `json:"training_mode"`
+	Sport                  string            `json:"sport"`
+	InjuredArea            string            `json:"injured_area"`
+	Severity               string            `json:"severity"`
+	PainLevel              int               `json:"pain_level"`
+	TriggerType            string            `json:"trigger_type"`
+	Description            string            `json:"description"`
+	PeakGForce             float64           `json:"peak_g_force"`
+	HRAtIncident           int               `json:"hr_at_incident"`
+	GPSLat                 float64           `json:"gps_lat"`
+	GPSLng                 float64           `json:"gps_lng"`
+	AttachedTelemetry      map[string]any    `json:"attached_telemetry"`
+	AttachedHealthSnapshot map[string]any    `json:"attached_health_snapshot"`
+	Status                 string            `json:"status"`
+	DoctorDiagnosis        string            `json:"doctor_diagnosis"`
+	DoctorRehabPlan        string            `json:"doctor_rehab_plan"`
+	RestDays               int               `json:"rest_days"`
+	SafeMaxHR              int               `json:"safe_max_hr"`
+	SafeMaxGForce          float64           `json:"safe_max_g_force"`
+	RecommendedGearIDs     []int64           `json:"recommended_gear_ids"`
+	RecommendedGear        []WorkoutGearItem `json:"recommended_gear,omitempty"`
+	RespondedAt            string            `json:"responded_at,omitempty"`
+	CreatedAt              string            `json:"created_at,omitempty"`
+}
+
+type CreateInjuryReportRequest struct {
+	DoctorUserID           int64          `json:"doctor_user_id"`
+	TelemetrySessionID     *int64         `json:"telemetry_session_id,omitempty"`
+	ClientLocalID          string         `json:"client_local_id,omitempty"`
+	TrainingMode           string         `json:"training_mode"`
+	Sport                  string         `json:"sport"`
+	InjuredArea            string         `json:"injured_area"`
+	Severity               string         `json:"severity"`
+	PainLevel              int            `json:"pain_level"`
+	TriggerType            string         `json:"trigger_type,omitempty"`
+	Description            string         `json:"description"`
+	PeakGForce             float64        `json:"peak_g_force,omitempty"`
+	HRAtIncident           int            `json:"hr_at_incident,omitempty"`
+	GPSLat                 float64        `json:"gps_lat,omitempty"`
+	GPSLng                 float64        `json:"gps_lng,omitempty"`
+	AttachedTelemetry      map[string]any `json:"attached_telemetry,omitempty"`
+	AttachedHealthSnapshot map[string]any `json:"attached_health_snapshot,omitempty"`
+}
+
+type CreateInjuryReportResponse struct {
+	InjuryReport    InjuryReport      `json:"injury_report"`
+	RecommendedGear []WorkoutGearItem `json:"recommended_gear"`
+	Message         string            `json:"message"`
+}
+
+type InjuryListResponse struct {
+	Injuries []InjuryReport `json:"injuries"`
+	Total    int            `json:"total"`
+}
+
+type DoctorCasesResponse struct {
+	Cases    []InjuryReport `json:"cases"`
+	Total    int            `json:"total"`
+	IsDoctor bool           `json:"is_doctor"`
+}
+
+type DoctorCaseRespondRequest struct {
+	Status             string  `json:"status"`
+	DoctorDiagnosis    string  `json:"doctor_diagnosis"`
+	DoctorRehabPlan    string  `json:"doctor_rehab_plan"`
+	RestDays           int     `json:"rest_days"`
+	SafeMaxHR          int     `json:"safe_max_hr"`
+	SafeMaxGForce      float64 `json:"safe_max_g_force"`
+	RecommendedGearIDs []int64 `json:"recommended_gear_ids"`
+}
+
+type DoctorCaseRespondResponse struct {
+	Case    InjuryReport `json:"case"`
+	Message string       `json:"message"`
 }

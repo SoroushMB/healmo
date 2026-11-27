@@ -73,6 +73,28 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/profile", h.RequireAuth(h.GetProfile))
 	mux.Handle("PATCH /api/profile", h.RequireAuth(h.UpdateProfile))
 	mux.Handle("GET /api/badges", h.RequireAuth(h.ListBadges))
+
+	mux.Handle("GET /api/performance/dashboard", h.RequireAuth(h.GetPerformanceDashboard))
+	mux.Handle("PUT /api/health/profile", h.RequireAuth(h.UpdateHealthProfile))
+	mux.Handle("POST /api/health/daily", h.RequireAuth(h.LogDailyHealth))
+	mux.Handle("GET /api/workouts", h.RequireAuth(h.ListWorkouts))
+	mux.Handle("GET /api/workouts/{id}", h.RequireAuth(h.GetWorkout))
+	mux.Handle("POST /api/workouts", h.RequireAuth(h.CreateWorkout))
+	mux.Handle("POST /api/workouts/{id}/kudos", h.RequireAuth(h.ToggleWorkoutKudos))
+	mux.Handle("POST /api/tabata/presets", h.RequireAuth(h.CreateTabataPreset))
+
+	// Clinical telemetry, registered doctors, injury dispatch, and workout gear endpoints
+	mux.Handle("POST /api/telemetry/sessions/sync", h.RequireAuth(h.SyncTelemetrySessions))
+	mux.Handle("GET /api/telemetry/sessions", h.RequireAuth(h.ListTelemetrySessions))
+	mux.Handle("GET /api/doctors", h.RequireAuth(h.ListDoctors))
+	mux.Handle("POST /api/doctors/register", h.RequireAuth(h.RegisterDoctor))
+	mux.Handle("POST /api/injuries/report", h.RequireAuth(h.CreateInjuryReport))
+	mux.Handle("GET /api/injuries", h.RequireAuth(h.ListAthleteInjuries))
+	mux.Handle("GET /api/doctor/cases", h.RequireAuth(h.ListDoctorCases))
+	mux.Handle("POST /api/doctor/cases/{id}/respond", h.RequireAuth(h.RespondToDoctorCase))
+	mux.Handle("GET /api/gear", h.RequireAuth(h.ListWorkoutGear))
+	mux.Handle("POST /api/gear/orders", h.RequireAuth(h.CreateGearOrder))
+	mux.Handle("GET /api/gear/orders", h.RequireAuth(h.ListGearOrders))
 }
 
 func (h *Handler) Routes(allowedOrigins []string) http.Handler {
@@ -682,6 +704,414 @@ func (h *Handler) ListBadges(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+func (h *Handler) GetPerformanceDashboard(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	rangeParam := r.URL.Query().Get("range")
+	resp, err := h.repo.GetPerformanceDashboard(r.Context(), userID, rangeParam)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) UpdateHealthProfile(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var req models.UpdateHealthProfileRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	hp, err := h.repo.UpdateHealthProfile(r.Context(), userID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.UpdateHealthProfileResponse{
+		HealthProfile: hp,
+		Message:       "پروفایل سلامت و اهداف بدنی با موفقیت به‌روزرسانی شد.",
+	})
+}
+
+func (h *Handler) LogDailyHealth(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var req models.LogDailyHealthRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	resp, err := h.repo.LogDailyHealth(r.Context(), userID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) ListWorkouts(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	sport := r.URL.Query().Get("sport")
+	workoutType := r.URL.Query().Get("type")
+	q := r.URL.Query().Get("q")
+
+	workouts, err := h.repo.ListWorkouts(r.Context(), userID, sport, workoutType, q)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.WorkoutsResponse{
+		Workouts: workouts,
+		Total:    len(workouts),
+	})
+}
+
+func (h *Handler) GetWorkout(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	id, err := parseIDParam(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "شناسه تمرین معتبر نیست.")
+		return
+	}
+
+	workout, err := h.repo.GetWorkoutByID(r.Context(), userID, id)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.WorkoutDetailResponse{
+		Workout: workout,
+	})
+}
+
+func (h *Handler) CreateWorkout(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var req models.CreateWorkoutRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	workout, err := h.repo.CreateWorkout(r.Context(), userID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, models.CreateWorkoutResponse{
+		Workout: workout,
+		Message: "تمرین جدید با تحلیل کامل ثبت شد.",
+	})
+}
+
+func (h *Handler) ToggleWorkoutKudos(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	id, err := parseIDParam(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "شناسه تمرین معتبر نیست.")
+		return
+	}
+
+	resp, err := h.repo.ToggleWorkoutKudos(r.Context(), userID, id)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) CreateTabataPreset(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var req models.CreateTabataPresetRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	preset, err := h.repo.CreateTabataPreset(r.Context(), userID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, models.CreateTabataPresetResponse{
+		Preset:  preset,
+		Message: "پروتکل تاباتای اختصاصی با موفقیت ذخیره شد.",
+	})
+}
+
+func (h *Handler) SyncTelemetrySessions(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var raw json.RawMessage
+	if errMsg := decodeJSON(w, r, &raw); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	var probe struct {
+		Sessions json.RawMessage `json:"sessions"`
+	}
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		writeError(w, http.StatusBadRequest, "فرمت JSON درخواست معتبر نیست.")
+		return
+	}
+
+	var inputs []models.SyncTelemetrySessionInput
+	if len(probe.Sessions) > 0 && string(probe.Sessions) != "null" {
+		if err := json.Unmarshal(probe.Sessions, &inputs); err != nil {
+			writeError(w, http.StatusBadRequest, "فرمت آرایه جلسات تله‌متری معتبر نیست.")
+			return
+		}
+	} else {
+		var single models.SyncTelemetrySessionInput
+		if err := json.Unmarshal(raw, &single); err != nil {
+			writeError(w, http.StatusBadRequest, "فرمت اطلاعات جلسه تله‌متری معتبر نیست.")
+			return
+		}
+		if strings.TrimSpace(single.ClientLocalID) != "" || strings.TrimSpace(single.Sport) != "" || single.DurationSec > 0 || strings.TrimSpace(single.TrainingMode) != "" {
+			inputs = []models.SyncTelemetrySessionInput{single}
+		}
+	}
+
+	resp, err := h.repo.SyncTelemetrySessions(r.Context(), userID, inputs)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) ListTelemetrySessions(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	trainingMode := r.URL.Query().Get("training_mode")
+	sessions, err := h.repo.ListTelemetrySessions(r.Context(), userID, trainingMode)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.TelemetryListResponse{
+		Sessions: sessions,
+		Total:    len(sessions),
+	})
+}
+
+func (h *Handler) ListDoctors(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireUserID(w, r); !ok {
+		return
+	}
+
+	sport := r.URL.Query().Get("sport")
+	city := r.URL.Query().Get("city")
+	specialty := r.URL.Query().Get("specialty")
+
+	doctors, err := h.repo.ListDoctors(r.Context(), sport, city, specialty)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.DoctorsListResponse{
+		Doctors: doctors,
+		Total:   len(doctors),
+	})
+}
+
+func (h *Handler) RegisterDoctor(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var req models.RegisterDoctorRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	resp, err := h.repo.RegisterDoctor(r.Context(), userID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) CreateInjuryReport(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var req models.CreateInjuryReportRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	resp, err := h.repo.CreateInjuryReport(r.Context(), userID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, resp)
+}
+
+func (h *Handler) ListAthleteInjuries(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	injuries, err := h.repo.ListAthleteInjuries(r.Context(), userID)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.InjuryListResponse{
+		Injuries: injuries,
+		Total:    len(injuries),
+	})
+}
+
+func (h *Handler) ListDoctorCases(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	resp, err := h.repo.ListDoctorCases(r.Context(), userID)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) RespondToDoctorCase(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	caseID, err := parseIDParam(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "شناسه پرونده آسیب معتبر نیست.")
+		return
+	}
+
+	var req models.DoctorCaseRespondRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	updated, err := h.repo.RespondToDoctorCase(r.Context(), userID, caseID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.DoctorCaseRespondResponse{
+		Case:    updated,
+		Message: "تشخیص پزشکی و برنامه بازتوانی با موفقیت ثبت و برای ورزشکار ارسال شد.",
+	})
+}
+
+func (h *Handler) ListWorkoutGear(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireUserID(w, r); !ok {
+		return
+	}
+
+	trainingMode := r.URL.Query().Get("training_mode")
+	sport := r.URL.Query().Get("sport")
+	injuryTag := r.URL.Query().Get("injury_tag")
+	q := r.URL.Query().Get("q")
+
+	items, err := h.repo.ListWorkoutGear(r.Context(), trainingMode, sport, injuryTag, q)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.GearListResponse{
+		Items: items,
+		Total: len(items),
+	})
+}
+
+func (h *Handler) CreateGearOrder(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	var req models.CreateGearOrderRequest
+	if errMsg := decodeJSON(w, r, &req); errMsg != "" {
+		writeError(w, http.StatusBadRequest, errMsg)
+		return
+	}
+
+	resp, err := h.repo.CreateGearOrder(r.Context(), userID, req)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, resp)
+}
+
+func (h *Handler) ListGearOrders(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireUserID(w, r)
+	if !ok {
+		return
+	}
+
+	orders, err := h.repo.ListGearOrders(r.Context(), userID)
+	if err != nil {
+		h.handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, models.GearOrdersResponse{
+		Orders: orders,
+		Total:  len(orders),
+	})
+}
+
 func validateCreateActivity(req models.CreateActivityRequest) string {
 	switch {
 	case strings.TrimSpace(req.Title) == "":
@@ -737,6 +1167,8 @@ func (h *Handler) handleRepoError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, repository.ErrUnauthorized):
 		writeError(w, http.StatusUnauthorized, "نشست کاربری شما معتبر نیست. لطفاً دوباره وارد شوید.")
+	case errors.Is(err, repository.ErrForbidden):
+		writeError(w, http.StatusForbidden, "شما دسترسی لازم برای انجام این عملیات پزشکی را ندارید.")
 	case errors.Is(err, repository.ErrOTPInvalid):
 		writeError(w, http.StatusUnauthorized, "کد تایید نادرست یا نامعتبر است.")
 	case errors.Is(err, repository.ErrOTPExpired):
@@ -745,6 +1177,8 @@ func (h *Handler) handleRepoError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusTooManyRequests, "تعداد تلاش‌های ناموفق بیش از حد مجاز است. لطفاً کد جدید دریافت کنید.")
 	case errors.Is(err, repository.ErrNotFound):
 		writeError(w, http.StatusNotFound, "مورد درخواستی یافت نشد.")
+	case errors.Is(err, repository.ErrOutOfStock):
+		writeError(w, http.StatusConflict, "موجودی این تجهیز در انبار کافی نیست.")
 	case errors.Is(err, repository.ErrConflict):
 		writeError(w, http.StatusConflict, "این بازه زمانی در تاریخ انتخاب‌شده قبلاً رزرو شده است.")
 	case errors.Is(err, repository.ErrCapacityFull):

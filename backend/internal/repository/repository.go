@@ -15,9 +15,11 @@ import (
 var (
 	ErrNotFound       = errors.New("resource not found")
 	ErrConflict       = errors.New("resource conflict")
+	ErrOutOfStock     = errors.New("insufficient gear stock")
 	ErrCapacityFull   = errors.New("activity capacity is full")
 	ErrValidation     = errors.New("validation error")
 	ErrUnauthorized   = errors.New("unauthorized")
+	ErrForbidden      = errors.New("forbidden")
 	ErrOTPInvalid     = errors.New("invalid otp code")
 	ErrOTPExpired     = errors.New("otp code expired")
 	ErrOTPMaxAttempts = errors.New("too many otp attempts")
@@ -131,7 +133,7 @@ func isAllFilter(v string) bool {
 
 const userSelectColumns = `
 	id, COALESCE(email, ''), full_name, city, bio, avatar_url, banner_url,
-	onboarding_completed, preferred_sports_json, goal, preferred_time, level_label, weekly_frequency,
+	COALESCE(role, 'athlete'), onboarding_completed, preferred_sports_json, goal, preferred_time, level_label, weekly_frequency,
 	created_at, updated_at
 `
 
@@ -142,11 +144,14 @@ func scanUser(s rowScanner) (models.User, error) {
 
 	err := s.Scan(
 		&u.ID, &u.Email, &u.FullName, &u.City, &u.Bio, &u.AvatarURL, &u.BannerURL,
-		&onboardingInt, &sportsJSON, &u.Goal, &u.PreferredTime, &u.LevelLabel, &u.WeeklyFrequency,
+		&u.Role, &onboardingInt, &sportsJSON, &u.Goal, &u.PreferredTime, &u.LevelLabel, &u.WeeklyFrequency,
 		&u.CreatedAt, &u.UpdatedAt,
 	)
 	if err != nil {
 		return models.User{}, err
+	}
+	if strings.TrimSpace(u.Role) == "" {
+		u.Role = "athlete"
 	}
 	u.OnboardingCompleted = onboardingInt == 1
 	u.SurveyCompleted = u.OnboardingCompleted
@@ -183,6 +188,14 @@ func (r *Repository) getUserByID(ctx context.Context, userID int64) (models.User
 	}
 	if err != nil {
 		return models.User{}, fmt.Errorf("query user: %w", err)
+	}
+	if u.Role == "doctor" {
+		dp, dpErr := r.getDoctorProfileByUserID(ctx, u.ID)
+		if dpErr == nil {
+			u.DoctorProfile = &dp
+		} else if !errors.Is(dpErr, ErrNotFound) {
+			return models.User{}, dpErr
+		}
 	}
 	return u, nil
 }

@@ -223,9 +223,9 @@ func (r *Repository) VerifyOTPAndCreateSession(ctx context.Context, rawEmail, ra
 		insertUserRes, insErr := tx.ExecContext(
 			ctx,
 			`INSERT INTO users (
-				email, full_name, city, bio, avatar_url, banner_url,
+				email, full_name, city, bio, avatar_url, banner_url, role,
 				onboarding_completed, preferred_sports_json, goal, preferred_time, level_label, weekly_frequency
-			) VALUES (?, ?, ?, '', ?, ?, 0, '[]', '', '', '', 2)`,
+			) VALUES (?, ?, ?, '', ?, ?, 'athlete', 0, '[]', '', '', '', 2)`,
 			email, defaultNewUserName, defaultNewUserCity, defaultNewUserAvatar, defaultNewUserBanner,
 		)
 		if insErr != nil {
@@ -284,6 +284,10 @@ func (r *Repository) VerifyOTPAndCreateSession(ctx context.Context, rawEmail, ra
 
 	if err := tx.Commit(); err != nil {
 		return models.VerifyOTPResponse{}, fmt.Errorf("commit verify otp tx: %w", err)
+	}
+
+	if err := r.ensureStarterPerformanceData(ctx, userID); err != nil {
+		return models.VerifyOTPResponse{}, err
 	}
 
 	user, err := r.getUserByID(ctx, userID)
@@ -404,9 +408,25 @@ func (r *Repository) SubmitSurvey(ctx context.Context, userID int64, req models.
 		return models.SubmitSurveyResponse{}, fmt.Errorf("%w: تعداد جلسات هفتگی باید بین ۱ تا ۱۴ باشد", ErrValidation)
 	}
 
+	hpReq, hasBiometrics, err := buildSurveyHealthProfileUpdate(req)
+	if err != nil {
+		return models.SubmitSurveyResponse{}, err
+	}
+
 	currentUser, err := r.getUserByID(ctx, userID)
 	if err != nil {
 		return models.SubmitSurveyResponse{}, err
+	}
+
+	role := strings.ToLower(strings.TrimSpace(req.Role))
+	if role == "" {
+		role = currentUser.Role
+		if role == "" {
+			role = "athlete"
+		}
+	}
+	if role != "athlete" && role != "doctor" {
+		return models.SubmitSurveyResponse{}, fmt.Errorf("%w: نقش کاربری باید athlete یا doctor باشد", ErrValidation)
 	}
 
 	fullName := NormalizePersian(req.FullName)
@@ -416,6 +436,60 @@ func (r *Repository) SubmitSurvey(ctx context.Context, userID int64, req models.
 	city := NormalizePersian(req.City)
 	if city == "" {
 		city = currentUser.City
+	}
+
+	var doctorUpsert *models.DoctorProfile
+	if role == "doctor" {
+		code := NormalizePersian(req.MedicalCouncilCode)
+		specialty := NormalizePersian(req.Specialty)
+		if code == "" {
+			return models.SubmitSurveyResponse{}, fmt.Errorf("%w: کد نظام پزشکی برای حساب پزشک الزامی است", ErrValidation)
+		}
+		if specialty == "" {
+			return models.SubmitSurveyResponse{}, fmt.Errorf("%w: تخصص پزشکی برای حساب پزشک الزامی است", ErrValidation)
+		}
+		clinic := NormalizePersian(req.ClinicName)
+		if clinic == "" {
+			clinic = "مطب تخصصی " + fullName
+		}
+		docBio := NormalizePersian(req.DoctorBio)
+		if docBio == "" {
+			docBio = currentUser.Bio
+		}
+		docSports := normalizeUniqueStrings(req.SupportedSports)
+		if len(docSports) == 0 {
+			docSports = sports
+		}
+		fee := 450000
+		if req.ConsultationFeeToman != nil {
+			if *req.ConsultationFeeToman < 0 {
+				return models.SubmitSurveyResponse{}, fmt.Errorf("%w: تعرفه ویزیت نمی‌تواند منفی باشد", ErrValidation)
+			}
+			fee = *req.ConsultationFeeToman
+		}
+		years := 5
+		if req.YearsExperience != nil && *req.YearsExperience >= 0 {
+			years = *req.YearsExperience
+		}
+		acceptsEmergency := true
+		if req.AcceptsEmergency != nil {
+			acceptsEmergency = *req.AcceptsEmergency
+		}
+		doctorUpsert = &models.DoctorProfile{
+			UserID:               userID,
+			MedicalCouncilCode:   code,
+			Specialty:            specialty,
+			ClinicName:           clinic,
+			City:                 city,
+			Bio:                  docBio,
+			SupportedSports:      docSports,
+			YearsExperience:      years,
+			ConsultationFeeToman: fee,
+			Rating:               4.9,
+			IsVerified:           true,
+			AcceptsEmergency:     acceptsEmergency,
+			AvatarURL:            currentUser.AvatarURL,
+		}
 	}
 
 	sportsBytes, err := json.Marshal(sports)
@@ -432,13 +506,19 @@ func (r *Repository) SubmitSurvey(ctx context.Context, userID int64, req models.
 	if _, err := tx.ExecContext(
 		ctx,
 		`UPDATE users
-		 SET full_name = ?, city = ?, onboarding_completed = 1,
+		 SET full_name = ?, city = ?, role = ?, onboarding_completed = 1,
 		     preferred_sports_json = ?, goal = ?, preferred_time = ?,
 		     level_label = ?, weekly_frequency = ?, updated_at = datetime('now')
 		 WHERE id = ?`,
-		fullName, city, string(sportsBytes), goal, preferredTime, levelLabel, weeklyFrequency, userID,
+		fullName, city, role, string(sportsBytes), goal, preferredTime, levelLabel, weeklyFrequency, userID,
 	); err != nil {
 		return models.SubmitSurveyResponse{}, fmt.Errorf("save user survey: %w", err)
+	}
+
+	if doctorUpsert != nil {
+		if err := upsertDoctorProfileTx(ctx, tx, *doctorUpsert); err != nil {
+			return models.SubmitSurveyResponse{}, err
+		}
 	}
 
 	notifMsg := fmt.Sprintf(
@@ -446,12 +526,21 @@ func (r *Repository) SubmitSurvey(ctx context.Context, userID int64, req models.
 		strings.Join(sports, "، "),
 		preferredTime,
 	)
+	if role == "doctor" {
+		notifMsg = fmt.Sprintf("پروفایل پزشکی شما در تخصص %s ثبت شد و در فهرست پزشکان تاییدشده هیلمو فعال گردید.", doctorUpsert.Specialty)
+	}
 	if err := insertNotificationTx(ctx, tx, userID, "برنامه ورزشی شما آماده شد", notifMsg, "system"); err != nil {
 		return models.SubmitSurveyResponse{}, err
 	}
 
 	if err := tx.Commit(); err != nil {
 		return models.SubmitSurveyResponse{}, fmt.Errorf("commit survey tx: %w", err)
+	}
+
+	if hasBiometrics {
+		if _, err := r.UpdateHealthProfile(ctx, userID, hpReq); err != nil {
+			return models.SubmitSurveyResponse{}, err
+		}
 	}
 
 	updatedUser, err := r.getUserByID(ctx, userID)

@@ -1,6 +1,10 @@
 package com.healmo.app.data
 
 import com.healmo.app.rust.HealmoRustBridge
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class OfflinePreviewStore {
     private var currentEmail: String = ""
@@ -99,6 +103,120 @@ class OfflinePreviewStore {
     private var nextActivityId = 7L
     private var nextBookingId = 2L
     private var nextNotificationId = 13L
+    private var nextWorkoutId = 4L
+    private var nextPresetId = 5L
+    private var nextTelemetryId = 3L
+    private var nextInjuryId = 2L
+    private var nextOrderId = 2L
+
+    private var healthProfile = HealthProfile(
+        age = 27,
+        gender = "مرد",
+        heightCm = 178.0,
+        weightKg = 75.0,
+        restingHr = 56,
+        injuries = "",
+        waterGoalMl = 2500,
+        stepsGoal = 8500,
+    )
+
+    private var dailyHealth = DailyHealthLog(
+        date = "۱۴۰۵/۰۹/۱۲",
+        sleepHours = 7.8,
+        sleepQuality = 4,
+        waterMl = 1750,
+        waterGoalMl = 2500,
+        steps = 7420,
+        mood = "پرانرژی",
+        soreness = 2,
+        stress = 2,
+        readinessScore = 86,
+    )
+
+    private val defaultSaadatAbadRoute = listOf(
+        GpsTrackPoint(35.7782, 51.3742, 1482.0, 5.4, 132, 0),
+        GpsTrackPoint(35.7798, 51.3758, 1488.0, 5.1, 141, 180),
+        GpsTrackPoint(35.7819, 51.3774, 1497.0, 4.9, 149, 360),
+        GpsTrackPoint(35.7841, 51.3792, 1510.0, 4.8, 156, 540),
+        GpsTrackPoint(35.7859, 51.3816, 1524.0, 5.0, 161, 720),
+        GpsTrackPoint(35.7848, 51.3843, 1516.0, 4.7, 158, 900),
+        GpsTrackPoint(35.7824, 51.3831, 1502.0, 4.6, 153, 1080),
+        GpsTrackPoint(35.7801, 51.3802, 1491.0, 4.8, 148, 1260),
+        GpsTrackPoint(35.7785, 51.3771, 1484.0, 5.0, 142, 1440),
+    )
+
+    private val defaultMellatRoute = listOf(
+        GpsTrackPoint(35.7765, 51.4090, 1455.0, 5.3, 134, 0),
+        GpsTrackPoint(35.7786, 51.4102, 1463.0, 5.0, 144, 210),
+        GpsTrackPoint(35.7809, 51.4111, 1474.0, 4.9, 152, 420),
+        GpsTrackPoint(35.7824, 51.4094, 1480.0, 4.7, 157, 630),
+        GpsTrackPoint(35.7805, 51.4076, 1468.0, 4.8, 151, 840),
+        GpsTrackPoint(35.7779, 51.4081, 1458.0, 5.1, 143, 1050),
+    )
+
+    private val workouts = mutableListOf(
+        WorkoutSession(
+            id = 1L,
+            title = "دوی صبحگاهی بلوار دریا و شهرک غرب",
+            sport = "دویدن",
+            durationSec = 1860,
+            distanceKm = 6.2,
+            caloriesKcal = 452,
+            trimpScore = 78,
+            rpe = 7,
+            avgHr = 151,
+            elevationGainM = 64,
+            dateLabel = "امروز • ۰۷:۱۵",
+            cityArea = "تهران، سعادت‌آباد",
+            kudosCount = 14,
+            hasKudos = true,
+            notes = "ریتم یکنواخت با دو شتاب‌گیری در سربالایی آخر",
+            routePoints = defaultSaadatAbadRoute,
+        ),
+        WorkoutSession(
+            id = 2L,
+            title = "مسابقه پدل دونفره شبانه",
+            sport = "پدل",
+            durationSec = 5400,
+            distanceKm = 3.8,
+            caloriesKcal = 685,
+            trimpScore = 112,
+            rpe = 8,
+            avgHr = 148,
+            elevationGainM = 12,
+            dateLabel = "دیروز • ۲۰:۰۰",
+            cityArea = "تهران، سئول",
+            kudosCount = 21,
+            hasKudos = false,
+            notes = "سه ست رقابتی با رالی‌های سریع کنار شیشه",
+            routePoints = defaultMellatRoute,
+        ),
+        WorkoutSession(
+            id = 3L,
+            title = "تمرین اینتروال تاباتا چربی‌سوز",
+            sport = "تاباتا",
+            durationSec = 960,
+            distanceKm = 0.0,
+            caloriesKcal = 218,
+            trimpScore = 54,
+            rpe = 9,
+            avgHr = 164,
+            elevationGainM = 0,
+            dateLabel = "۲ روز پیش • ۱۸:۳۰",
+            cityArea = "تهران، سعادت‌آباد",
+            kudosCount = 9,
+            hasKudos = false,
+            notes = "۲ ست ۸ راندی ۲۰/۱۰ با تمرکز روی برپی و اسکوات پرشی",
+            routePoints = emptyList(),
+        ),
+    )
+
+    private val tabataPresets = mutableListOf(
+        TabataPreset(1L, "تاباتا کلاسیک چربی‌سوز", 20, 10, 8, 1, 60, "تاباتا", false),
+        TabataPreset(2L, "HIIT قدرتی راکتی", 30, 15, 6, 2, 60, "پدل", false),
+        TabataPreset(3L, "چابکی و سرعت (اسپرینت)", 15, 15, 10, 1, 45, "دویدن", false),
+        TabataPreset(4L, "ریکاوری و موبیلیتی", 40, 20, 5, 1, 30, "یوگا و تندرستی", false),
+    )
 
     @Synchronized
     fun requestOtp(email: String): RequestOtpResponse {
@@ -187,9 +305,35 @@ class OfflinePreviewStore {
             skillLevel = level,
             weeklyFrequency = req.weeklyFrequency,
         )
+        val roleClean = if (req.role?.trim()?.lowercase() == "doctor") "doctor" else "athlete"
+        var docProfile = user.doctorProfile
+        if (roleClean == "doctor" && !req.medicalCouncilCode.isNullOrBlank()) {
+            val dp = DoctorProfile(
+                userId = user.id,
+                fullName = req.fullName.ifBlank { user.fullName },
+                email = user.email,
+                medicalCouncilCode = HealmoRustBridge.normalizePersianText(req.medicalCouncilCode),
+                specialty = HealmoRustBridge.normalizePersianText(req.specialty ?: "متخصص طب ورزشی"),
+                clinicName = HealmoRustBridge.normalizePersianText(req.clinicName ?: "کلینیک ورزشی هیلمو"),
+                city = req.city.ifBlank { user.city },
+                bio = HealmoRustBridge.normalizePersianText(req.doctorBio ?: user.bio),
+                supportedSports = req.supportedSports?.takeIf { it.isNotEmpty() } ?: sports,
+                yearsExperience = req.yearsExperience ?: 7,
+                consultationFeeToman = req.consultationFeeToman ?: 480000,
+                consultationFeeLabel = HealmoRustBridge.formatTomanLabel(req.consultationFeeToman ?: 480000),
+                rating = 4.9,
+                isVerified = true,
+                acceptsEmergency = req.acceptsEmergency ?: true,
+            )
+            docProfile = dp
+            doctors.removeAll { it.userId == user.id }
+            doctors.add(0, dp)
+        }
         user = user.copy(
             fullName = req.fullName.ifBlank { user.fullName },
             city = req.city.ifBlank { user.city },
+            role = roleClean,
+            doctorProfile = docProfile,
             onboardingCompleted = true,
             surveyCompleted = true,
             preferredSports = sports,
@@ -197,6 +341,14 @@ class OfflinePreviewStore {
             preferredTime = req.preferredTime,
             levelLabel = level,
             weeklyFrequency = req.weeklyFrequency,
+        )
+        healthProfile = healthProfile.copy(
+            age = req.age ?: healthProfile.age,
+            gender = req.gender?.ifBlank { null } ?: healthProfile.gender,
+            heightCm = req.heightCm ?: healthProfile.heightCm,
+            weightKg = req.weightKg ?: healthProfile.weightKg,
+            restingHr = req.restingHr ?: healthProfile.restingHr,
+            injuries = req.injuries ?: healthProfile.injuries,
         )
         val offers = buildCustomizedOffers()
         return SubmitSurveyResponse(
@@ -610,6 +762,818 @@ class OfflinePreviewStore {
     @Synchronized
     fun getBadges(): BadgesResponse {
         return BadgesResponse(badges = badges.toList(), earnedCount = badges.count { it.earned }, total = badges.size)
+    }
+
+    private fun computeSnapshot(): HealthSnapshot {
+        return HealmoRustBridge.computeHealthSnapshotModel(
+            weightKg = healthProfile.weightKg,
+            heightCm = healthProfile.heightCm,
+            age = healthProfile.age,
+            gender = healthProfile.gender,
+            restingHr = healthProfile.restingHr,
+            sleepHours = dailyHealth.sleepHours,
+            sleepQuality = dailyHealth.sleepQuality,
+            soreness = dailyHealth.soreness,
+            stress = dailyHealth.stress,
+            steps = dailyHealth.steps,
+            waterMl = dailyHealth.waterMl,
+            waterGoalMl = healthProfile.waterGoalMl,
+        )
+    }
+
+    @Synchronized
+    fun getPerformanceDashboard(): PerformanceDashboardResponse {
+        val snap = computeSnapshot()
+        dailyHealth = dailyHealth.copy(readinessScore = snap.readinessScore, waterGoalMl = healthProfile.waterGoalMl)
+
+        val series7d = listOf(
+            DailyMetricPoint("شنبه", "۱۴۰۵/۰۹/۰۶", 45, 390, 62, 7.2, 6800, healthProfile.restingHr + 2, 79),
+            DailyMetricPoint("یک‌شنبه", "۱۴۰۵/۰۹/۰۷", 65, 540, 88, 7.6, 8400, healthProfile.restingHr + 1, 83),
+            DailyMetricPoint("دوشنبه", "۱۴۰۵/۰۹/۰۸", 35, 310, 48, 6.8, 5900, healthProfile.restingHr + 2, 75),
+            DailyMetricPoint("سه‌شنبه", "۱۴۰۵/۰۹/۰۹", 80, 680, 114, 8.1, 10200, healthProfile.restingHr, 88),
+            DailyMetricPoint("چهارشنبه", "۱۴۰۵/۰۹/۱۰", 25, 220, 44, 7.9, 6300, healthProfile.restingHr, 85),
+            DailyMetricPoint("پنج‌شنبه", "۱۴۰۵/۰۹/۱۱", 90, 740, 121, 7.4, 9400, healthProfile.restingHr + 1, 82),
+            DailyMetricPoint("امروز", "۱۴۰۵/۰۹/۱۲", (workouts.firstOrNull()?.durationSec ?: 1800) / 60, workouts.firstOrNull()?.caloriesKcal ?: 450, workouts.firstOrNull()?.trimpScore ?: 78, dailyHealth.sleepHours, dailyHealth.steps, healthProfile.restingHr, snap.readinessScore),
+        )
+
+        val series30d = listOf(
+            DailyMetricPoint("هفته ۱", "آذر ۱–۷", 210, 1820, 290, 7.3, 7100, healthProfile.restingHr + 3, 77),
+            DailyMetricPoint("هفته ۲", "آذر ۸–۱۴", 265, 2280, 360, 7.6, 8150, healthProfile.restingHr + 2, 81),
+            DailyMetricPoint("هفته ۳", "آذر ۱۵–۲۱", 240, 2050, 325, 7.4, 7800, healthProfile.restingHr + 1, 80),
+            DailyMetricPoint("هفته ۴", "آذر ۲۲–۲۸", 295, 2540, 412, 7.9, 8900, healthProfile.restingHr, snap.readinessScore),
+        )
+
+        val series90d = listOf(
+            DailyMetricPoint("مهر", "۱۴۰۵/۰۷", 880, 7650, 1180, 7.1, 6900, healthProfile.restingHr + 4, 75),
+            DailyMetricPoint("آبان", "۱۴۰۵/۰۸", 1040, 8920, 1410, 7.5, 7750, healthProfile.restingHr + 2, 80),
+            DailyMetricPoint("آذر", "۱۴۰۵/۰۹", 1180, 9980, 1590, 7.8, 8600, healthProfile.restingHr, snap.readinessScore),
+        )
+
+        val totalMin = workouts.sumOf { (it.durationSec / 60).coerceAtLeast(1) }.coerceAtLeast(1)
+        val grouped = workouts.groupBy { it.sport.ifBlank { "تمرین" } }
+        val palette = listOf("#0066FF", "#C7F636", "#10B981", "#F59E0B", "#8B5CF6")
+        val sportMix = grouped.entries.mapIndexed { idx, (sp, list) ->
+            val mins = list.sumOf { (it.durationSec / 60).coerceAtLeast(1) }
+            SportMixSlice(
+                sport = sp,
+                minutes = mins,
+                percent = ((mins * 100.0) / totalMin).toInt().coerceIn(5, 100),
+                colorHex = palette[idx % palette.size],
+            )
+        }
+
+        return PerformanceDashboardResponse(
+            profile = healthProfile,
+            dailyHealth = dailyHealth,
+            healthSnapshot = snap,
+            weeklyMinutes = workouts.sumOf { it.durationSec / 60 } + 195,
+            weeklyCalories = workouts.sumOf { it.caloriesKcal } + 1250,
+            weeklyDistanceKm = workouts.sumOf { it.distanceKm } + 8.4,
+            activeStreakDays = 6,
+            series7d = series7d,
+            series30d = series30d,
+            series90d = series90d,
+            sportMix = sportMix,
+            workouts = workouts.toList(),
+            tabataPresets = tabataPresets.toList(),
+        )
+    }
+
+    @Synchronized
+    fun updateHealthProfile(req: UpdateHealthProfileRequest): HealthProfileResponse {
+        healthProfile = HealthProfile(
+            age = req.age.coerceIn(10, 100),
+            gender = HealmoRustBridge.normalizePersianText(req.gender).ifBlank { "مرد" },
+            heightCm = req.heightCm.coerceIn(100.0, 240.0),
+            weightKg = req.weightKg.coerceIn(30.0, 250.0),
+            restingHr = req.restingHr.coerceIn(35, 130),
+            injuries = HealmoRustBridge.normalizePersianText(req.injuries),
+            waterGoalMl = req.waterGoalMl.coerceIn(1000, 6000),
+            stepsGoal = req.stepsGoal.coerceIn(2000, 30000),
+        )
+        val snap = computeSnapshot()
+        dailyHealth = dailyHealth.copy(readinessScore = snap.readinessScore, waterGoalMl = healthProfile.waterGoalMl)
+        return HealthProfileResponse(
+            profile = healthProfile,
+            snapshot = snap,
+            message = "پروفایل بدنی و ناحیه‌های ضربان قلب به‌روزرسانی شد.",
+        )
+    }
+
+    @Synchronized
+    fun submitDailyHealth(req: DailyHealthRequest): DailyHealthResponse {
+        dailyHealth = dailyHealth.copy(
+            sleepHours = req.sleepHours.coerceIn(0.0, 16.0),
+            sleepQuality = req.sleepQuality.coerceIn(1, 5),
+            waterMl = req.waterMl.coerceAtLeast(0),
+            waterGoalMl = healthProfile.waterGoalMl,
+            steps = req.steps.coerceAtLeast(0),
+            mood = HealmoRustBridge.normalizePersianText(req.mood).ifBlank { "متعادل" },
+            soreness = req.soreness.coerceIn(1, 5),
+            stress = req.stress.coerceIn(1, 5),
+        )
+        val snap = computeSnapshot()
+        dailyHealth = dailyHealth.copy(readinessScore = snap.readinessScore)
+        return DailyHealthResponse(
+            dailyHealth = dailyHealth,
+            snapshot = snap,
+            message = "چک‌اپ سلامت امروز ثبت شد (آمادگی: ${HealmoRustBridge.toPersian(snap.readinessScore)} از ۱۰۰).",
+        )
+    }
+
+    @Synchronized
+    fun createWorkout(req: CreateWorkoutRequest): CreateWorkoutResponse {
+        val est = HealmoRustBridge.estimateWorkoutLoadModel(
+            sport = req.sport,
+            durationSec = req.durationSec,
+            weightKg = healthProfile.weightKg,
+            rpe = req.rpe,
+        )
+        val item = WorkoutSession(
+            id = nextWorkoutId++,
+            title = HealmoRustBridge.normalizePersianText(req.title).ifBlank { "تمرین ${req.sport}" },
+            sport = HealmoRustBridge.normalizePersianText(req.sport).ifBlank { "تمرین" },
+            durationSec = req.durationSec.coerceAtLeast(10),
+            distanceKm = req.distanceKm.coerceAtLeast(0.0),
+            caloriesKcal = if (req.caloriesKcal > 0) req.caloriesKcal else est.caloriesKcal,
+            trimpScore = if (req.trimpScore > 0) req.trimpScore else est.trimpScore,
+            rpe = req.rpe.coerceIn(1, 10),
+            avgHr = req.avgHr.coerceIn(80, 210),
+            elevationGainM = req.elevationGainM.coerceAtLeast(0),
+            dateLabel = "هم‌اکنون",
+            cityArea = req.cityArea.ifBlank { user.city },
+            kudosCount = 0,
+            hasKudos = false,
+            notes = HealmoRustBridge.normalizePersianText(req.notes),
+            routePoints = req.routePoints.ifEmpty { defaultSaadatAbadRoute },
+        )
+        workouts.add(0, item)
+        pushNotification("تمرین جدید ثبت شد", "جلسه «${item.title}» با ${HealmoRustBridge.toPersian(item.caloriesKcal)} کیلوکالری در کارنامه ثبت شد.", "stats")
+        return CreateWorkoutResponse(workout = item, message = "تمرین با موفقیت در کارنامه تمرینی ثبت شد.")
+    }
+
+    @Synchronized
+    fun toggleWorkoutKudos(id: Long): WorkoutKudosResponse {
+        val idx = workouts.indexOfFirst { it.id == id }
+        if (idx < 0) throw HealmoApiException("تمرین موردنظر یافت نشد.", 404)
+        val current = workouts[idx]
+        val nextHas = !current.hasKudos
+        val nextCount = if (nextHas) current.kudosCount + 1 else (current.kudosCount - 1).coerceAtLeast(0)
+        val updated = current.copy(hasKudos = nextHas, kudosCount = nextCount)
+        workouts[idx] = updated
+        return WorkoutKudosResponse(
+            workoutId = id,
+            hasKudos = nextHas,
+            kudosCount = nextCount,
+            workout = updated,
+            message = if (nextHas) "تشویق شما ثبت شد!" else "تشویق برداشته شد.",
+        )
+    }
+
+    @Synchronized
+    fun createTabataPreset(req: CreateTabataPresetRequest): CreateTabataPresetResponse {
+        val preset = TabataPreset(
+            id = nextPresetId++,
+            name = HealmoRustBridge.normalizePersianText(req.name).ifBlank { "پریست سفارشی تاباتا" },
+            workSec = req.workSec.coerceIn(5, 300),
+            restSec = req.restSec.coerceIn(5, 180),
+            rounds = req.rounds.coerceIn(1, 30),
+            sets = req.sets.coerceIn(1, 10),
+            setRestSec = req.setRestSec.coerceIn(10, 300),
+            sport = HealmoRustBridge.normalizePersianText(req.sport).ifBlank { "تاباتا" },
+            isCustom = true,
+        )
+        tabataPresets.add(0, preset)
+        return CreateTabataPresetResponse(preset = preset, message = "پریست تاباتا ذخیره شد.")
+    }
+
+    // --- Step 3: Telemetry, Doctors, Injury Reports & Gear Store ---
+
+    private val doctors = mutableListOf(
+        DoctorProfile(
+            userId = 101L,
+            fullName = "دکتر بهرام رادمنش",
+            email = "dr.radmanesh@healmo.ir",
+            medicalCouncilCode = "IRMC-۱۴۸۲۰",
+            specialty = "متخصص طب ورزشی و آسیب‌های دویدن",
+            clinicName = "کلینیک طب ورزش آفتاب ونک",
+            city = "تهران، ونک",
+            bio = "ارزیابی بیومکانیک دویدن، پیشگیری از التهاب تاندون آشیل و زانوی دونده با پروتکل بازگشت تدریجی.",
+            supportedSports = listOf("دویدن", "کوهنوردی و تریل", "دوچرخه‌سواری", "فوتسال"),
+            yearsExperience = 11,
+            consultationFeeToman = 480000,
+            consultationFeeLabel = HealmoRustBridge.formatTomanLabel(480000),
+            rating = 4.9,
+            isVerified = true,
+            acceptsEmergency = true,
+        ),
+        DoctorProfile(
+            userId = 102L,
+            fullName = "دکتر سارا مهرآیین",
+            email = "dr.mehrayeen@healmo.ir",
+            medicalCouncilCode = "IRMC-۱۷۳۹۵",
+            specialty = "فوق‌تخصص ارتوپدی شانه و زانو و ورزش‌های راکتی",
+            clinicName = "مرکز ارتوپدی ورزشی پالس سعادت‌آباد",
+            city = "تهران، سعادت‌آباد",
+            bio = "تشخیص و درمان کشیدگی روتاتور کاف، آرنج تنیس‌بازان، پیچ‌خوردگی مچ پا و آسیب‌های منیسک در پدل و تنیس.",
+            supportedSports = listOf("پدل", "تنیس", "اسکواش", "بدمینتون", "فوتسال"),
+            yearsExperience = 14,
+            consultationFeeToman = 620000,
+            consultationFeeLabel = HealmoRustBridge.formatTomanLabel(620000),
+            rating = 4.9,
+            isVerified = true,
+            acceptsEmergency = true,
+        ),
+        DoctorProfile(
+            userId = 103L,
+            fullName = "دکتر علیرضا توکلی",
+            email = "dr.tavakoli@healmo.ir",
+            medicalCouncilCode = "IRMC-۲۱۹۰۴",
+            specialty = "دکترای تخصصی فیزیوتراپی و بازتوانی ورزشی",
+            clinicName = "کلینیک توان‌بخشی حرکت‌نو",
+            city = "تهران و کرج",
+            bio = "طراحی برنامه فیزیوتراپی مرحله‌به‌مرحله برای کمر، زانو و مچ پا همراه با تمرینات موبیلیتی و پایداری مفصل.",
+            supportedSports = listOf("یوگا و تندرستی", "پیلاتس", "بدنسازی", "دویدن", "پدل"),
+            yearsExperience = 9,
+            consultationFeeToman = 420000,
+            consultationFeeLabel = HealmoRustBridge.formatTomanLabel(420000),
+            rating = 4.8,
+            isVerified = true,
+            acceptsEmergency = true,
+        ),
+        DoctorProfile(
+            userId = 104L,
+            fullName = "دکتر فریدون صادقی",
+            email = "dr.sadeghi@healmo.ir",
+            medicalCouncilCode = "IRMC-۱۰۶۵۱",
+            specialty = "متخصص قلب و فیزیولوژی ورزش",
+            clinicName = "مرکز سنجش قلب و عملکرد ورزشی الهیه",
+            city = "تهران، الهیه",
+            bio = "پایش نوسانات ضربان قلب، اکسیژن خون و تعیین سقف مجاز ضربان برای تمرینات HIIT و استقامتی.",
+            supportedSports = listOf("HIIT و تاباتا", "دویدن", "دوچرخه‌سواری", "پدل"),
+            yearsExperience = 16,
+            consultationFeeToman = 590000,
+            consultationFeeLabel = HealmoRustBridge.formatTomanLabel(590000),
+            rating = 5.0,
+            isVerified = true,
+            acceptsEmergency = true,
+        ),
+    )
+
+    private val gearItems = mutableListOf(
+        WorkoutGearItemDto(
+            id = 1L,
+            slug = "polar-h10-chest-strap",
+            name = "سنسور سینه ضربان قلب پولار H10",
+            brand = "Polar",
+            category = "سنسور و پایش",
+            sport = "دویدن و HIIT",
+            trainingModes = listOf("endurance_gps", "hiit_tabata", "racket_court"),
+            injuryTags = listOf("پایش ضربان"),
+            priceToman = 4850000,
+            originalPriceToman = 5300000,
+            priceLabel = "۴٬۸۵۰٬۰۰۰ تومان",
+            rating = 4.9,
+            stockCount = 18,
+            badgeLabel = "پرفروش کلینیکی",
+            whyNeeded = "ثبت دقیق ECG ضربان قلب بدون تاخیر در تمرینات انفجاری تاباتا و کنترل سقف مجاز ضربان پزشک.",
+            features = listOf("دقت ECG با بلوتوث دوگانه", "ضدآب تا ۳۰ متر", "هشدار عبور از سقف ضربان مجاز"),
+            imageUrl = "/images/activity-wellness.jpg",
+        ),
+        WorkoutGearItemDto(
+            id = 2L,
+            slug = "bauerfeind-malleotrain-ankle",
+            name = "مچ‌بند طبی تثبیت‌کننده مچ پا باوئرفیند",
+            brand = "Bauerfeind",
+            category = "محافظ مفصل",
+            sport = "پدل و دویدن",
+            trainingModes = listOf("racket_court", "endurance_gps", "rehab_physio"),
+            injuryTags = listOf("مچ پا"),
+            priceToman = 2350000,
+            originalPriceToman = 2650000,
+            priceLabel = "۲٬۳۵۰٬۰۰۰ تومان",
+            rating = 4.9,
+            stockCount = 14,
+            badgeLabel = "تایید پزشک ارتوپد",
+            whyNeeded = "کاهش ریسک پیچ‌خوردگی مچ پا در تغییر جهت‌های ناگهانی پدل و دویدن روی سطوح ناهموار.",
+            features = listOf("بافت تنفس‌پذیر سه‌بعدی", "پد سیلیکونی ماساژ تاندون", "مناسب استفاده داخل کفش ورزشی"),
+            imageUrl = "/images/activity-padel.svg",
+        ),
+        WorkoutGearItemDto(
+            id = 3L,
+            slug = "asics-gel-nimbus-26-stability",
+            name = "کفش دویدن استقامتی اسیکس ژل‌نیمبوس ۲۶",
+            brand = "ASICS",
+            category = "کفش تخصصی",
+            sport = "دویدن",
+            trainingModes = listOf("endurance_gps"),
+            injuryTags = listOf("زانو", "مچ پا"),
+            priceToman = 7900000,
+            originalPriceToman = 8500000,
+            priceLabel = "۷٬۹۰۰٬۰۰۰ تومان",
+            rating = 4.8,
+            stockCount = 10,
+            badgeLabel = "جذب ضربه حداکثری",
+            whyNeeded = "کاهش نیروی G-Force وارده به زانو و مچ پا در مسافت‌های طولانی آسفالت و پارک.",
+            features = listOf("فوم FF BLAST PLUS", "پاشنه PureGEL جاذب شوک", "کفی تنفس‌پذیر ارتولایت"),
+            imageUrl = "/images/venue-stadium.svg",
+        ),
+        WorkoutGearItemDto(
+            id = 4L,
+            slug = "babolat-elbow-compression-sleeve",
+            name = "آرنج‌بند فشاری ضدلرزش بابولات",
+            brand = "Babolat",
+            category = "محافظ مفصل",
+            sport = "پدل و تنیس",
+            trainingModes = listOf("racket_court", "rehab_physio"),
+            injuryTags = listOf("شانه و آرنج"),
+            priceToman = 1180000,
+            originalPriceToman = 1350000,
+            priceLabel = "۱٬۱۸۰٬۰۰۰ تومان",
+            rating = 4.7,
+            stockCount = 25,
+            badgeLabel = "ویژه ورزش‌های راکتی",
+            whyNeeded = "جذب ارتعاش ضربه راکت پدل و تنیس برای پیشگیری از آرنج تنیس‌بازان و التهاب تاندون ساعد.",
+            features = listOf("فشار مدرج پزشکی", "بافت ضدتعریق", "بدون محدودیت دامنه حرکت"),
+            imageUrl = "/images/activity-padel.svg",
+        ),
+        WorkoutGearItemDto(
+            id = 5L,
+            slug = "mcdavid-patella-knee-strap",
+            name = "زانوبند کشکک و تثبیت رباط مک‌دیوید",
+            brand = "McDavid",
+            category = "محافظ مفصل",
+            sport = "پدل، دویدن و بدنسازی",
+            trainingModes = listOf("racket_court", "endurance_gps", "strength_hypertrophy", "rehab_physio"),
+            injuryTags = listOf("زانو"),
+            priceToman = 1690000,
+            originalPriceToman = 1920000,
+            priceLabel = "۱٬۶۹۰٬۰۰۰ تومان",
+            rating = 4.8,
+            stockCount = 22,
+            badgeLabel = "پیشنهاد بازتوانی",
+            whyNeeded = "توزیع یکنواخت فشار روی تاندون کشکک هنگام اسکوات، لانج جهشی و اسمش‌های پدل.",
+            features = listOf("استرپ دوتایی قابل تنظیم", "نئوپرن حرارتی درمانی", "ثبات جانبی کشکک زانو"),
+            imageUrl = "/images/venue-center.jpg",
+        ),
+        WorkoutGearItemDto(
+            id = 6L,
+            slug = "reebok-hiit-speed-rope-mat",
+            name = "پکیج مت ضدلغزش و طناب سرعتی HIIT",
+            brand = "Reebok",
+            category = "تجهیزات تمرینی",
+            sport = "HIIT و تاباتا",
+            trainingModes = listOf("hiit_tabata"),
+            injuryTags = listOf("زانو", "مچ پا"),
+            priceToman = 1450000,
+            originalPriceToman = 1650000,
+            priceLabel = "۱٬۴۵۰٬۰۰۰ تومان",
+            rating = 4.7,
+            stockCount = 30,
+            badgeLabel = "مناسب تاباتا",
+            whyNeeded = "جذب فشار فرود در برپی و اسکات پرشی روی کف سخت با ضخامت استاندارد ۸ میلی‌متر.",
+            features = listOf("فوم TPE ضدلغزش با چگالی بالا", "بلبرینگ فلزی سریع طناب", "قابل شست‌وشو و سبک"),
+            imageUrl = "/images/venue-indoor.svg",
+        ),
+        WorkoutGearItemDto(
+            id = 7L,
+            slug = "sbd-neoprene-lifting-belt",
+            name = "کمربند بدنسازی و محافظ کمر نئوپرن پاور",
+            brand = "SBD",
+            category = "محافظ ستون فقرات",
+            sport = "بدنسازی",
+            trainingModes = listOf("strength_hypertrophy"),
+            injuryTags = listOf("کمر"),
+            priceToman = 2890000,
+            originalPriceToman = 3200000,
+            priceLabel = "۲٬۸۹۰٬۰۰۰ تومان",
+            rating = 4.9,
+            stockCount = 12,
+            badgeLabel = "حمایت کمری سنگین",
+            whyNeeded = "افزایش فشار داخل شکمی و پایداری مهره‌های کمری در ددلیفت، اسکوات و پرس سرشانه.",
+            features = listOf("عرض یکنواخت ۱۰ سانتی‌متری", "قفل ایمنی سریع", "دوخت سه‌ردیفه صنعتی"),
+            imageUrl = "/images/venue-indoor.svg",
+        ),
+        WorkoutGearItemDto(
+            id = 9L,
+            slug = "triggerpoint-grid-foam-roller",
+            name = "فوم رولر ریکاوری عضلانی تریگرپوینت",
+            brand = "TriggerPoint",
+            category = "ریکاوری و موبیلیتی",
+            sport = "یوگا و تندرستی",
+            trainingModes = listOf("mobility_recovery", "rehab_physio", "endurance_gps"),
+            injuryTags = listOf("کمر", "زانو"),
+            priceToman = 1750000,
+            originalPriceToman = 1980000,
+            priceLabel = "۱٬۷۵۰٬۰۰۰ تومان",
+            rating = 4.9,
+            stockCount = 24,
+            badgeLabel = "ریکاوری فاسیا",
+            whyNeeded = "آزادسازی گره‌های عضلانی کمر، همسترینگ و باند ایلیوتیبیال پس از تمرینات استقامتی.",
+            features = listOf("الگوی چندسطحی", "هسته مقاوم تا ۲۲۰ کیلوگرم", "افزایش جریان خون موضعی"),
+            imageUrl = "/images/activity-wellness.jpg",
+        ),
+        WorkoutGearItemDto(
+            id = 10L,
+            slug = "theraband-clx-rehab-kit",
+            name = "ست کش مقاومتی فیزیوتراپی شانه و زانو تراباند",
+            brand = "TheraBand",
+            category = "تجهیزات بازتوانی",
+            sport = "بازتوانی",
+            trainingModes = listOf("rehab_physio", "mobility_recovery"),
+            injuryTags = listOf("شانه و آرنج", "زانو", "مچ پا"),
+            priceToman = 980000,
+            originalPriceToman = 1150000,
+            priceLabel = "۹۸۰٬۰۰۰ تومان",
+            rating = 4.9,
+            stockCount = 40,
+            badgeLabel = "پروتکل کلینیکی",
+            whyNeeded = "ست ۳ سطح مقاومت سبک تا متوسط برای تقویت تدریجی روتاتور کاف، زانو و مچ پا در فاز بازتوانی.",
+            features = listOf("بدون لاتکس و ضدحساسیت", "دارای حلقه‌های شماره‌دار", "راهنمای حرکات فیزیوتراپی"),
+            imageUrl = "/images/activity-wellness.jpg",
+        ),
+        WorkoutGearItemDto(
+            id = 11L,
+            slug = "garmin-hrm-spo2-band",
+            name = "مچ‌بند هوشمند پایش ضربان و اکسیژن خون گارمین فیت",
+            brand = "Garmin",
+            category = "سنسور و پایش",
+            sport = "همه رشته‌ها",
+            trainingModes = listOf("endurance_gps", "hiit_tabata", "racket_court", "strength_hypertrophy", "mobility_recovery", "rehab_physio"),
+            injuryTags = listOf("پایش ضربان"),
+            priceToman = 5400000,
+            originalPriceToman = 5950000,
+            priceLabel = "۵٬۴۰۰٬۰۰۰ تومان",
+            rating = 4.8,
+            stockCount = 15,
+            badgeLabel = "هشدار ناهنجاری زنده",
+            whyNeeded = "پایش پیوسته ضربان قلب، اکسیژن خون و لرزش هشدار در لحظه عبور از آستانه مجاز پزشکی.",
+            features = listOf("سنسور اپتیکال نسل جدید", "تخمین مداوم SpO2", "باتری ۷ روزه"),
+            imageUrl = "/images/venue-center.jpg",
+        ),
+    )
+
+    private val telemetrySessions = mutableListOf(
+        TelemetrySessionDto(
+            id = 1L,
+            userId = 1L,
+            clientLocalId = "seed-telemetry-run-001",
+            workoutId = 1L,
+            trainingMode = "endurance_gps",
+            sport = "دویدن",
+            title = "تله‌متری تمپو صبحگاهی پارک ملت",
+            startedAt = "۱۴۰۵/۰۹/۱۱ • ۰۷:۱۵",
+            endedAt = "۱۴۰۵/۰۹/۱۱ • ۰۷:۴۶",
+            durationSec = 1860,
+            sensorPermissions = SensorPermissionsSnapshot(true, true, true, true, true),
+            avgHr = 156,
+            maxHr = 175,
+            estSpo2 = 98.2,
+            peakGForce = 1.65,
+            avgCadence = 174,
+            stepsCount = 5400,
+            distanceKm = 6.4,
+            caloriesKcal = 495,
+            strainScore = 76,
+            anomalyDetected = false,
+            anomalySummary = "",
+            deviceSource = "phone_sensors",
+        ),
+        TelemetrySessionDto(
+            id = 2L,
+            userId = 1L,
+            clientLocalId = "seed-telemetry-padel-002",
+            workoutId = 2L,
+            trainingMode = "racket_court",
+            sport = "پدل",
+            title = "تله‌متری مسابقه پدل سعادت‌آباد",
+            startedAt = "۱۴۰۵/۰۹/۱۰ • ۲۰:۰۰",
+            endedAt = "۱۴۰۵/۰۹/۱۰ • ۲۱:۰۰",
+            durationSec = 3600,
+            sensorPermissions = SensorPermissionsSnapshot(true, true, true, true, true),
+            avgHr = 146,
+            maxHr = 172,
+            estSpo2 = 97.6,
+            peakGForce = 2.74,
+            avgCadence = 132,
+            stepsCount = 4820,
+            distanceKm = 2.6,
+            caloriesKcal = 540,
+            strainScore = 82,
+            anomalyDetected = true,
+            anomalySummary = "ثبت شتاب ناگهانی ۲.۷۴G در تغییر جهت جانبی",
+            deviceSource = "phone_sensors",
+        ),
+    )
+
+    private val injuryReports = mutableListOf(
+        InjuryReportDto(
+            id = 1L,
+            athleteUserId = 1L,
+            athleteName = "آرمان کاظمی",
+            athleteEmail = "arman@healmo.ir",
+            athleteCity = "تهران، سعادت‌آباد",
+            doctorUserId = 102L,
+            doctorName = "دکتر سارا مهرآیین",
+            doctorSpecialty = "فوق‌تخصص ارتوپدی شانه و زانو و ورزش‌های راکتی",
+            clinicName = "مرکز ارتوپدی ورزشی پالس سعادت‌آباد",
+            telemetrySessionId = 2L,
+            clientLocalId = "seed-injury-padel-001",
+            trainingMode = "racket_court",
+            sport = "پدل",
+            injuredArea = "زانو و مچ پا",
+            severity = "moderate",
+            painLevel = 5,
+            triggerType = "sensor_impact",
+            description = "هنگام اسپرینت جانبی برای توپ شیشه، ضربه ۲.۷۴G و درد خفیف در قسمت خارجی زانو و مچ پای راست احساس شد.",
+            peakGForce = 2.74,
+            hrAtIncident = 172,
+            gpsLat = 35.78409,
+            gpsLng = 51.375851,
+            attachedTelemetry = buildJsonObject {
+                put("training_mode", "racket_court")
+                put("avg_hr", 146)
+                put("max_hr", 172)
+                put("peak_g_force", 2.74)
+            },
+            attachedHealthSnapshot = buildJsonObject {
+                put("age", 27)
+                put("resting_hr", 56)
+                put("latest_readiness_score", 86)
+            },
+            status = "in_rehab",
+            doctorDiagnosis = "کشیدگی خفیف رباط جانبی مچ پا همراه با التهاب تاندون کشکک زانو در اثر تغییر جهت پرشتاب",
+            doctorRehabPlan = "۵ روز استراحت نسبی از پرش و اسپرینت، یخ‌درمانی ۱۵ دقیقه‌ای روزی ۲ بار، تمرین ایزومتریک چهارسر ران با زانوبند و بازگشت کنترل‌شده در حالت بازتوانی با سقف ضربان ۱۳۵.",
+            restDays = 5,
+            safeMaxHr = 135,
+            safeMaxGForce = 1.8,
+            recommendedGearIds = listOf(2L, 5L),
+            recommendedGear = listOf(gearItems[1], gearItems[4]),
+            respondedAt = "۲ روز پیش",
+            createdAt = "۳ روز پیش",
+        ),
+    )
+
+    private val gearOrders = mutableListOf<GearOrderDto>()
+
+    @Synchronized
+    fun syncTelemetrySessions(req: SyncTelemetryRequest): SyncTelemetryResponse {
+        val synced = mutableListOf<TelemetrySessionDto>()
+        for (input in req.sessions) {
+            if (!input.sensorPermissions.hasAnyPermission) {
+                throw HealmoApiException("برای همگام‌سازی تله‌متری، مجوز دسترسی سنسور الزامی است.", 400)
+            }
+            val existingIdx = telemetrySessions.indexOfFirst { it.clientLocalId == input.clientLocalId && input.clientLocalId.isNotBlank() }
+            val dto = TelemetrySessionDto(
+                id = if (existingIdx >= 0) telemetrySessions[existingIdx].id else nextTelemetryId++,
+                userId = user.id,
+                clientLocalId = input.clientLocalId,
+                workoutId = input.workoutId,
+                trainingMode = input.trainingMode,
+                sport = input.sport,
+                title = input.title,
+                startedAt = input.startedAt,
+                endedAt = input.endedAt,
+                durationSec = input.durationSec,
+                sensorPermissions = input.sensorPermissions,
+                avgHr = input.avgHr,
+                maxHr = input.maxHr,
+                estSpo2 = input.estSpo2,
+                peakGForce = input.peakGForce,
+                avgCadence = input.avgCadence,
+                stepsCount = input.stepsCount,
+                distanceKm = input.distanceKm,
+                caloriesKcal = input.caloriesKcal,
+                strainScore = input.strainScore,
+                anomalyDetected = input.anomalyDetected,
+                anomalySummary = input.anomalySummary,
+                vitalSamples = input.vitalSamples,
+                summaryMetrics = input.summaryMetrics,
+                deviceSource = input.deviceSource,
+                createdAt = "هم‌اکنون",
+            )
+            if (existingIdx >= 0) {
+                telemetrySessions[existingIdx] = dto
+            } else {
+                telemetrySessions.add(0, dto)
+            }
+            synced.add(dto)
+        }
+        return SyncTelemetryResponse(
+            syncedCount = synced.size,
+            sessions = synced,
+            message = "${HealmoRustBridge.toPersian(synced.size)} جلسه تله‌متری در فضای ابری ذخیره شد.",
+        )
+    }
+
+    @Synchronized
+    fun getTelemetrySessions(trainingMode: String?): TelemetryListResponse {
+        val mode = trainingMode?.trim().orEmpty()
+        val list = telemetrySessions.filter { mode.isBlank() || it.trainingMode == mode }
+        return TelemetryListResponse(sessions = list, total = list.size)
+    }
+
+    @Synchronized
+    fun getDoctors(sport: String?, city: String?, specialty: String?): DoctorsListResponse {
+        val ns = HealmoRustBridge.normalizePersianText(sport ?: "")
+        val nc = HealmoRustBridge.normalizePersianText(city ?: "")
+        val nspec = HealmoRustBridge.normalizePersianText(specialty ?: "")
+        val list = doctors.filter { doc ->
+            (isAll(ns) || doc.supportedSports.any { it.contains(ns) } || doc.specialty.contains(ns)) &&
+                (isAll(nc) || doc.city.contains(cityRoot(nc))) &&
+                (isAll(nspec) || doc.specialty.contains(nspec))
+        }
+        return DoctorsListResponse(doctors = list, total = list.size)
+    }
+
+    @Synchronized
+    fun registerDoctor(req: RegisterDoctorRequest): RegisterDoctorResponse {
+        val code = HealmoRustBridge.normalizePersianText(req.medicalCouncilCode)
+        val spec = HealmoRustBridge.normalizePersianText(req.specialty)
+        val clinic = HealmoRustBridge.normalizePersianText(req.clinicName)
+        if (code.isBlank() || spec.isBlank() || clinic.isBlank()) {
+            throw HealmoApiException("کد نظام پزشکی، تخصص و نام کلینیک الزامی است.", 400)
+        }
+        val name = HealmoRustBridge.normalizePersianText(req.fullName ?: "").ifBlank { user.fullName }
+        val dp = DoctorProfile(
+            userId = user.id,
+            fullName = name,
+            email = user.email,
+            medicalCouncilCode = code,
+            specialty = spec,
+            clinicName = clinic,
+            city = HealmoRustBridge.normalizePersianText(req.city).ifBlank { user.city },
+            bio = HealmoRustBridge.normalizePersianText(req.bio),
+            supportedSports = req.supportedSports.ifEmpty { listOf("پدل", "دویدن") },
+            yearsExperience = req.yearsExperience.coerceAtLeast(1),
+            consultationFeeToman = req.consultationFeeToman.coerceAtLeast(0),
+            consultationFeeLabel = HealmoRustBridge.formatTomanLabel(req.consultationFeeToman),
+            rating = 4.9,
+            isVerified = true,
+            acceptsEmergency = req.acceptsEmergency ?: true,
+        )
+        user = user.copy(fullName = name, role = "doctor", doctorProfile = dp)
+        doctors.removeAll { it.userId == user.id }
+        doctors.add(0, dp)
+        return RegisterDoctorResponse(
+            user = user,
+            doctorProfile = dp,
+            message = "پروفایل پزشک ورزشی شما با موفقیت فعال شد.",
+        )
+    }
+
+    @Synchronized
+    fun reportInjury(req: CreateInjuryReportRequest): CreateInjuryReportResponse {
+        val doc = doctors.firstOrNull { it.userId == req.doctorUserId }
+            ?: doctors.first()
+        val matchedGear = gearItems.filter { g ->
+            g.injuryTags.any { req.injuredArea.contains(it) || it.contains(req.injuredArea) } ||
+                g.trainingModes.contains(req.trainingMode)
+        }.take(4)
+
+        val report = InjuryReportDto(
+            id = nextInjuryId++,
+            athleteUserId = user.id,
+            athleteName = user.fullName,
+            athleteEmail = user.email,
+            athleteCity = user.city,
+            doctorUserId = doc.userId,
+            doctorName = doc.fullName,
+            doctorSpecialty = doc.specialty,
+            clinicName = doc.clinicName,
+            telemetrySessionId = req.telemetrySessionId,
+            clientLocalId = req.clientLocalId.orEmpty(),
+            trainingMode = req.trainingMode,
+            sport = HealmoRustBridge.normalizePersianText(req.sport),
+            injuredArea = HealmoRustBridge.normalizePersianText(req.injuredArea),
+            severity = req.severity,
+            painLevel = req.painLevel.coerceIn(1, 10),
+            triggerType = req.triggerType,
+            description = HealmoRustBridge.normalizePersianText(req.description),
+            peakGForce = req.peakGForce,
+            hrAtIncident = req.hrAtIncident,
+            gpsLat = req.gpsLat,
+            gpsLng = req.gpsLng,
+            attachedTelemetry = req.attachedTelemetry ?: JsonObject(emptyMap()),
+            attachedHealthSnapshot = req.attachedHealthSnapshot ?: JsonObject(emptyMap()),
+            status = "pending_review",
+            recommendedGearIds = matchedGear.map { it.id },
+            recommendedGear = matchedGear,
+            createdAt = "هم‌اکنون",
+        )
+        injuryReports.add(0, report)
+        pushNotification(
+            "گزارش آسیب ارسال شد",
+            "پرونده آسیب ${report.injuredArea} به همراه تله‌متری برای ${doc.fullName} ارسال شد.",
+            "clinical",
+        )
+        return CreateInjuryReportResponse(
+            injuryReport = report,
+            recommendedGear = matchedGear,
+            message = "گزارش آسیب و داده‌های سنسور با موفقیت برای پزشک متخصص ارسال شد.",
+        )
+    }
+
+    @Synchronized
+    fun getAthleteInjuries(): InjuryListResponse {
+        val list = injuryReports.filter { it.athleteUserId == user.id }
+        return InjuryListResponse(injuries = list, total = list.size)
+    }
+
+    @Synchronized
+    fun getDoctorCases(): DoctorCasesResponse {
+        val isDoc = user.role == "doctor"
+        if (!isDoc) return DoctorCasesResponse(cases = emptyList(), total = 0, isDoctor = false)
+        val assigned = injuryReports.filter { it.doctorUserId == user.id }
+            .ifEmpty { injuryReports.toList() }
+        return DoctorCasesResponse(cases = assigned, total = assigned.size, isDoctor = true)
+    }
+
+    @Synchronized
+    fun respondToDoctorCase(caseId: Long, req: DoctorCaseRespondRequest): DoctorCaseRespondResponse {
+        if (user.role != "doctor") {
+            throw HealmoApiException("فقط حساب پزشک مجاز به ثبت نسخه بازتوانی است.", 403)
+        }
+        val idx = injuryReports.indexOfFirst { it.id == caseId }
+        if (idx < 0) throw HealmoApiException("پرونده آسیب یافت نشد.", 404)
+        val cur = injuryReports[idx]
+        val recGear = gearItems.filter { req.recommendedGearIds.contains(it.id) }
+        val updated = cur.copy(
+            status = req.status.ifBlank { "in_rehab" },
+            doctorDiagnosis = HealmoRustBridge.normalizePersianText(req.doctorDiagnosis),
+            doctorRehabPlan = HealmoRustBridge.normalizePersianText(req.doctorRehabPlan),
+            restDays = req.restDays.coerceIn(0, 365),
+            safeMaxHr = req.safeMaxHr.coerceIn(70, 220),
+            safeMaxGForce = req.safeMaxGForce.coerceIn(0.5, 10.0),
+            recommendedGearIds = req.recommendedGearIds,
+            recommendedGear = recGear,
+            respondedAt = "هم‌اکنون",
+        )
+        injuryReports[idx] = updated
+        return DoctorCaseRespondResponse(
+            doctorCase = updated,
+            message = "تشخیص پزشکی و برنامه بازتوانی با موفقیت ثبت و برای ورزشکار ارسال شد.",
+        )
+    }
+
+    @Synchronized
+    fun getWorkoutGear(trainingMode: String?, sport: String?, injuryTag: String?, q: String?): GearListResponse {
+        val mode = trainingMode?.trim().orEmpty()
+        val ns = HealmoRustBridge.normalizePersianText(sport ?: "")
+        val ni = HealmoRustBridge.normalizePersianText(injuryTag ?: "")
+        val nq = HealmoRustBridge.normalizePersianText(q ?: "")
+        val list = gearItems.filter { item ->
+            (isAll(mode) || item.trainingModes.contains(mode)) &&
+                (isAll(ns) || item.sport.contains(ns) || item.name.contains(ns)) &&
+                (isAll(ni) || item.injuryTags.any { it.contains(ni) || ni.contains(it) }) &&
+                (nq.isBlank() || item.name.contains(nq) || item.whyNeeded.contains(nq) || item.brand.contains(nq))
+        }
+        return GearListResponse(items = list, total = list.size)
+    }
+
+    @Synchronized
+    fun createGearOrder(req: CreateGearOrderRequest): CreateGearOrderResponse {
+        if (req.items.isEmpty()) throw HealmoApiException("سبد خرید خالی است.", 400)
+        if (req.shippingAddress.isBlank()) throw HealmoApiException("نشانی تحویل الزامی است.", 400)
+        val orderItems = req.items.mapNotNull { inp ->
+            val gear = gearItems.firstOrNull { it.id == inp.gearId } ?: return@mapNotNull null
+            val qty = inp.quantity.coerceAtLeast(1)
+            GearOrderItemDto(
+                gearId = gear.id,
+                quantity = qty,
+                name = gear.name,
+                unitPriceToman = gear.priceToman,
+                subtotalToman = gear.priceToman * qty,
+                priceLabel = HealmoRustBridge.formatTomanLabel(gear.priceToman * qty),
+                imageUrl = gear.imageUrl,
+            )
+        }
+        val totalToman = orderItems.sumOf { it.subtotalToman }
+        val order = GearOrderDto(
+            id = nextOrderId++,
+            userId = user.id,
+            trainingMode = req.trainingMode.orEmpty(),
+            totalToman = totalToman,
+            totalLabel = HealmoRustBridge.formatTomanLabel(totalToman),
+            city = HealmoRustBridge.normalizePersianText(req.city),
+            shippingAddress = HealmoRustBridge.normalizePersianText(req.shippingAddress),
+            notes = HealmoRustBridge.normalizePersianText(req.notes.orEmpty()),
+            status = "confirmed",
+            items = orderItems,
+            createdAt = "هم‌اکنون",
+        )
+        gearOrders.add(0, order)
+        pushNotification(
+            "سفارش تجهیزات ثبت شد",
+            "سفارش شما به مبلغ ${order.totalLabel} تایید شد.",
+            "system",
+        )
+        return CreateGearOrderResponse(order = order, message = "سفارش تجهیزات ورزشی با موفقیت ثبت شد.")
+    }
+
+    @Synchronized
+    fun getGearOrders(): GearOrdersResponse {
+        return GearOrdersResponse(orders = gearOrders.toList(), total = gearOrders.size)
     }
 
     private fun pushNotification(title: String, message: String, type: String) {

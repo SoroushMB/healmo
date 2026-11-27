@@ -9,19 +9,50 @@ import com.healmo.app.data.Badge
 import com.healmo.app.data.Club
 import com.healmo.app.data.CreateActivityRequest
 import com.healmo.app.data.CreateBookingRequest
+import com.healmo.app.data.CreateGearOrderRequest
+import com.healmo.app.data.CreateInjuryReportRequest
+import com.healmo.app.data.CreateTabataPresetRequest
+import com.healmo.app.data.CreateWorkoutRequest
 import com.healmo.app.data.CustomizedOffer
+import com.healmo.app.data.DailyHealthLog
+import com.healmo.app.data.DailyHealthRequest
+import com.healmo.app.data.DoctorCaseRespondRequest
+import com.healmo.app.data.DoctorProfile
+import com.healmo.app.data.GearOrderDto
+import com.healmo.app.data.GearOrderItemInput
+import com.healmo.app.data.GpsTrackPoint
 import com.healmo.app.data.HealmoApiClient
 import com.healmo.app.data.HealmoApiException
 import com.healmo.app.data.HealmoConstants
+import com.healmo.app.data.HealmoLocalTelemetryVault
+import com.healmo.app.data.HealthProfile
+import com.healmo.app.data.HealthSnapshot
 import com.healmo.app.data.HomeResponse
+import com.healmo.app.data.InjuryReportDto
+import com.healmo.app.data.LiveTelemetryAnalysis
+import com.healmo.app.data.LocalGearCartItem
+import com.healmo.app.data.LocalTelemetrySessionRecord
+import com.healmo.app.data.PerformanceDashboardResponse
 import com.healmo.app.data.ProfileResponse
+import com.healmo.app.data.RegisterDoctorRequest
+import com.healmo.app.data.SensorPermissionsSnapshot
 import com.healmo.app.data.Standing
 import com.healmo.app.data.SubmitSurveyRequest
+import com.healmo.app.data.SyncTelemetryRequest
+import com.healmo.app.data.SyncTelemetrySessionInput
+import com.healmo.app.data.TabataPreset
+import com.healmo.app.data.TelemetrySessionDto
+import com.healmo.app.data.UpdateHealthProfileRequest
 import com.healmo.app.data.UpdateProfileRequest
 import com.healmo.app.data.User
 import com.healmo.app.data.UserSurvey
 import com.healmo.app.data.Venue
+import com.healmo.app.data.VitalSampleDto
+import com.healmo.app.data.WorkoutGearItemDto
+import com.healmo.app.data.WorkoutSession
 import com.healmo.app.rust.HealmoRustBridge
+import com.healmo.app.sensors.HealmoSensorEngine
+import com.healmo.app.sensors.LiveSensorReading
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +60,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.Instant
+import java.util.UUID
+import kotlin.math.roundToInt
 
 enum class AuthGateState {
     CHECKING,
@@ -87,6 +123,16 @@ data class HealmoUiState(
     val surveyTime: String = HealmoConstants.SURVEY_TIME_OPTIONS[1],
     val surveyLevel: String = HealmoConstants.SURVEY_LEVEL_OPTIONS[1],
     val surveyFrequency: Int = 3,
+    val surveyAge: String = "",
+    val surveyGender: String = "مرد",
+    val surveyHeightCm: String = "",
+    val surveyWeightKg: String = "",
+    val surveyRestingHr: String = "",
+    val surveyInjuries: String = "",
+    val surveyRole: String = "athlete",
+    val surveyDoctorCode: String = "",
+    val surveyDoctorSpecialty: String = HealmoConstants.DOCTOR_SPECIALTY_OPTIONS.first(),
+    val surveyDoctorClinic: String = "",
     val submittingSurvey: Boolean = false,
     val surveyError: String? = null,
 
@@ -157,11 +203,74 @@ data class HealmoUiState(
     val standingsLoading: Boolean = false,
     val standings: List<Standing> = emptyList(),
 
+    // Performance, Health & Tabata Studio
+    val performanceLoading: Boolean = false,
+    val performanceRange: String = "7d",
+    val performanceData: PerformanceDashboardResponse? = null,
+    val healthProfile: HealthProfile = HealthProfile(),
+    val dailyHealth: DailyHealthLog = DailyHealthLog(),
+    val healthSnapshot: HealthSnapshot = HealmoRustBridge.computeHealthSnapshotModel(
+        weightKg = 75.0,
+        heightCm = 178.0,
+        age = 27,
+        gender = "مرد",
+        restingHr = 56,
+        sleepHours = 7.8,
+        sleepQuality = 4,
+        soreness = 2,
+        stress = 2,
+        steps = 7420,
+        waterMl = 1750,
+        waterGoalMl = 2500,
+    ),
+    val workouts: List<WorkoutSession> = emptyList(),
+    val tabataPresets: List<TabataPreset> = emptyList(),
+    val savingHealthProfile: Boolean = false,
+    val savingDailyHealth: Boolean = false,
+    val savingWorkout: Boolean = false,
+    val savingTabataPreset: Boolean = false,
+    val togglingKudosWorkoutId: Long? = null,
+
+    // Step 3: Live Sensor Telemetry & Dual Local+Cloud Storage
+    val sensorPermissions: SensorPermissionsSnapshot = SensorPermissionsSnapshot(),
+    val selectedTrainingMode: String = "endurance_gps",
+    val liveSensorReading: LiveSensorReading = LiveSensorReading(),
+    val liveTelemetryAnalysis: LiveTelemetryAnalysis = LiveTelemetryAnalysis(),
+    val isSensorSessionRunning: Boolean = false,
+    val isSensorSessionPaused: Boolean = false,
+    val liveSessionElapsedSec: Int = 0,
+    val activeSafeMaxHr: Int = 0,
+    val activeSafeMaxGForce: Double = 0.0,
+    val localTelemetrySessions: List<LocalTelemetrySessionRecord> = emptyList(),
+    val pendingTelemetrySyncCount: Int = 0,
+    val syncingTelemetry: Boolean = false,
+    val sosInjuryDialogOpen: Boolean = false,
+    val performanceRequestedTabIndex: Int? = null,
+
+    // Step 3: Doctors, Injury Dispatch & Workout Gear Store
+    val careLoading: Boolean = false,
+    val doctors: List<DoctorProfile> = emptyList(),
+    val athleteInjuries: List<InjuryReportDto> = emptyList(),
+    val doctorCases: List<InjuryReportDto> = emptyList(),
+    val isDoctorAccount: Boolean = false,
+    val registeringDoctor: Boolean = false,
+    val submittingInjury: Boolean = false,
+    val respondingCaseId: Long? = null,
+    val gearCatalog: List<WorkoutGearItemDto> = emptyList(),
+    val gearModeFilter: String = "همه",
+    val gearInjuryFilter: String = "همه",
+    val gearSearchQuery: String = "",
+    val gearCart: List<LocalGearCartItem> = emptyList(),
+    val gearOrders: List<GearOrderDto> = emptyList(),
+    val checkingOutGear: Boolean = false,
+
     val toast: ToastBanner? = null,
 )
 
 class HealmoViewModel(application: Application) : AndroidViewModel(application) {
     private val api = HealmoApiClient(application.applicationContext)
+    private val vault = HealmoLocalTelemetryVault(application.applicationContext)
+    private val sensorEngine = HealmoSensorEngine(application.applicationContext)
 
     private val _uiState = MutableStateFlow(
         HealmoUiState(
@@ -173,12 +282,42 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
 
     private var countdownJob: Job? = null
     private var toastJob: Job? = null
+    private var sensorTickerJob: Job? = null
     private var lastSubmittedOtp: String = ""
+    private var activeClientLocalId: String = ""
+    private var activeSessionStartedIso: String = ""
+    private val activeVitalSamples = mutableListOf<VitalSampleDto>()
+    private var activeHrSum: Long = 0L
+    private var activeHrSamples: Int = 0
+    private var activeObservedMaxHr: Int = 0
+    private var activeAnomalyTriggered: Boolean = false
+    private var activeAnomalySummary: String = ""
 
     init {
+        val savedPermissions = vault.getSensorPermissions()
+        val runtimePermissions = sensorEngine.readCurrentRuntimePermissions()
+        val effectivePermissions = if (runtimePermissions.hasAnyPermission) runtimePermissions else savedPermissions
+        val savedSessions = vault.getTelemetrySessions()
+        val savedCart = vault.getGearCart()
+        val savedInjuries = vault.getInjuryReports()
+        _uiState.update {
+            it.copy(
+                sensorPermissions = effectivePermissions,
+                localTelemetrySessions = savedSessions,
+                pendingTelemetrySyncCount = savedSessions.count { rec -> !rec.syncedToCloud },
+                gearCart = savedCart,
+                athleteInjuries = savedInjuries,
+                liveSensorReading = sensorEngine.reading.value,
+            )
+        }
         viewModelScope.launch {
             api.isOffline.collect { offline ->
                 _uiState.update { it.copy(isOffline = offline) }
+            }
+        }
+        viewModelScope.launch {
+            sensorEngine.reading.collect { reading ->
+                _uiState.update { it.copy(liveSensorReading = reading) }
             }
         }
         checkSession()
@@ -199,6 +338,7 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
                     state.copy(
                         authGate = gate,
                         user = me.user,
+                        isDoctorAccount = me.user.role == "doctor",
                         survey = me.survey,
                         activeCity = me.user.city.ifBlank { state.activeCity },
                         unreadCount = me.unreadCount,
@@ -232,6 +372,8 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
         loadExplore()
         loadNotifications()
         loadProfile()
+        loadPerformanceDashboard()
+        loadCareAndGearData()
     }
 
     fun setDarkMode(dark: Boolean) {
@@ -409,6 +551,7 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
                         authGate = nextGate,
                         isOtpStep = false,
                         user = data.user,
+                        isDoctorAccount = data.user.role == "doctor",
                         survey = data.survey,
                         activeCity = data.user.city.ifBlank { state.activeCity },
                         surveyStep = 1,
@@ -447,6 +590,16 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
     fun updateSurveyGoal(v: String) = _uiState.update { it.copy(surveyGoal = v) }
     fun updateSurveyTime(v: String) = _uiState.update { it.copy(surveyTime = v) }
     fun updateSurveyLevel(v: String) = _uiState.update { it.copy(surveyLevel = v) }
+    fun updateSurveyAge(v: String) = _uiState.update { it.copy(surveyAge = v) }
+    fun updateSurveyGender(v: String) = _uiState.update { it.copy(surveyGender = v) }
+    fun updateSurveyHeightCm(v: String) = _uiState.update { it.copy(surveyHeightCm = v) }
+    fun updateSurveyWeightKg(v: String) = _uiState.update { it.copy(surveyWeightKg = v) }
+    fun updateSurveyRestingHr(v: String) = _uiState.update { it.copy(surveyRestingHr = v) }
+    fun updateSurveyInjuries(v: String) = _uiState.update { it.copy(surveyInjuries = v) }
+    fun updateSurveyRole(role: String) = _uiState.update { it.copy(surveyRole = role, surveyError = null) }
+    fun updateSurveyDoctorCode(v: String) = _uiState.update { it.copy(surveyDoctorCode = v, surveyError = null) }
+    fun updateSurveyDoctorSpecialty(v: String) = _uiState.update { it.copy(surveyDoctorSpecialty = v, surveyError = null) }
+    fun updateSurveyDoctorClinic(v: String) = _uiState.update { it.copy(surveyDoctorClinic = v, surveyError = null) }
 
     fun nextSurveyStep() {
         val state = _uiState.value
@@ -456,6 +609,12 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update { it.copy(surveyError = "لطفاً نام و نام خانوادگی خود را وارد کنید.") }
                     return
                 }
+                if (state.surveyRole == "doctor") {
+                    if (state.surveyDoctorCode.isBlank() || state.surveyDoctorSpecialty.isBlank() || state.surveyDoctorClinic.isBlank()) {
+                        _uiState.update { it.copy(surveyError = "برای ثبت‌نام پزشک، کد نظام پزشکی، تخصص و نام کلینیک الزامی است.") }
+                        return
+                    }
+                }
                 _uiState.update { it.copy(surveyStep = 2, surveyError = null) }
             }
             2 -> {
@@ -464,6 +623,9 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
                     return
                 }
                 _uiState.update { it.copy(surveyStep = 3, surveyError = null) }
+            }
+            3 -> {
+                _uiState.update { it.copy(surveyStep = 4, surveyError = null) }
             }
         }
     }
@@ -506,9 +668,23 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.update { it.copy(submittingSurvey = true, surveyError = null) }
             try {
+                val parsedAge = parseIntOrNull(state.surveyAge)?.coerceIn(10, 100)
+                val parsedHeight = parseDoubleOrNull(state.surveyHeightCm)?.coerceIn(100.0, 240.0)
+                val parsedWeight = parseDoubleOrNull(state.surveyWeightKg)?.coerceIn(30.0, 250.0)
+                val parsedRhr = parseIntOrNull(state.surveyRestingHr)?.coerceIn(35, 130)
+                val isDoc = state.surveyRole == "doctor"
                 val req = SubmitSurveyRequest(
                     fullName = state.surveyFullName.trim(),
                     city = state.surveyCity,
+                    role = state.surveyRole,
+                    medicalCouncilCode = if (isDoc) state.surveyDoctorCode.trim() else null,
+                    specialty = if (isDoc) state.surveyDoctorSpecialty.trim() else null,
+                    clinicName = if (isDoc) state.surveyDoctorClinic.trim() else null,
+                    doctorBio = if (isDoc) "پزشک ورزشی عضو هیلمو در ${state.surveyCity}" else null,
+                    supportedSports = if (isDoc) state.surveySports else null,
+                    consultationFeeToman = if (isDoc) 480000 else null,
+                    yearsExperience = if (isDoc) 8 else null,
+                    acceptsEmergency = if (isDoc) true else null,
                     preferredSports = state.surveySports,
                     favoriteSports = state.surveySports,
                     goal = state.surveyGoal,
@@ -516,6 +692,12 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
                     levelLabel = state.surveyLevel,
                     skillLevel = state.surveyLevel,
                     weeklyFrequency = state.surveyFrequency,
+                    age = parsedAge,
+                    gender = state.surveyGender.takeIf { it.isNotBlank() },
+                    heightCm = parsedHeight,
+                    weightKg = parsedWeight,
+                    restingHr = parsedRhr,
+                    injuries = state.surveyInjuries.trim().takeIf { it.isNotEmpty() },
                 )
                 val res = api.submitSurvey(req)
                 val data = res.data
@@ -525,6 +707,7 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
                         authGate = AuthGateState.AUTHENTICATED,
                         resurveyMode = false,
                         user = data.user,
+                        isDoctorAccount = data.user.role == "doctor",
                         survey = data.survey ?: it.survey,
                         activeCity = data.user.city.ifBlank { state.surveyCity },
                         customizedOffers = data.offers.ifEmpty { it.customizedOffers },
@@ -1147,5 +1330,1144 @@ class HealmoViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(standingsLoading = false) }
             }
         }
+    }
+
+    // --- Performance, Sports Science, Health & Tabata ---
+    fun loadPerformanceDashboard(range: String = _uiState.value.performanceRange) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(performanceLoading = true, performanceRange = range) }
+            try {
+                val res = api.getPerformanceDashboard(range)
+                val data = res.data
+                val snap = data.healthSnapshot ?: computeLocalSnapshot(data.profile, data.dailyHealth)
+                _uiState.update {
+                    it.copy(
+                        performanceLoading = false,
+                        performanceData = data.copy(healthSnapshot = snap),
+                        healthProfile = data.profile,
+                        dailyHealth = data.dailyHealth,
+                        healthSnapshot = snap,
+                        workouts = data.workouts,
+                        tabataPresets = data.tabataPresets,
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(performanceLoading = false) }
+            }
+        }
+    }
+
+    fun setPerformanceRange(range: String) {
+        if (_uiState.value.performanceRange == range && _uiState.value.performanceData != null) return
+        loadPerformanceDashboard(range)
+    }
+
+    fun updateHealthProfile(
+        age: Int,
+        gender: String,
+        heightCm: Double,
+        weightKg: Double,
+        restingHr: Int,
+        injuries: String,
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(savingHealthProfile = true) }
+            try {
+                val res = api.updateHealthProfile(
+                    UpdateHealthProfileRequest(
+                        age = age.coerceIn(10, 100),
+                        gender = gender.ifBlank { "مرد" },
+                        heightCm = heightCm.coerceIn(100.0, 240.0),
+                        weightKg = weightKg.coerceIn(30.0, 250.0),
+                        restingHr = restingHr.coerceIn(35, 130),
+                        injuries = injuries.trim(),
+                        waterGoalMl = _uiState.value.healthProfile.waterGoalMl,
+                        stepsGoal = _uiState.value.healthProfile.stepsGoal,
+                    ),
+                )
+                val snap = res.data.snapshot ?: computeLocalSnapshot(res.data.profile, _uiState.value.dailyHealth)
+                _uiState.update {
+                    it.copy(
+                        savingHealthProfile = false,
+                        healthProfile = res.data.profile,
+                        healthSnapshot = snap,
+                        performanceData = it.performanceData?.copy(profile = res.data.profile, healthSnapshot = snap),
+                    )
+                }
+                showToast(res.data.message.ifBlank { "پروفایل بدنی ذخیره شد." }, ToastTone.SUCCESS)
+                loadPerformanceDashboard()
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(savingHealthProfile = false) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(savingHealthProfile = false) }
+                showToast("خطا در ذخیره پروفایل بدنی.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    fun submitDailyHealth(
+        sleepHours: Double,
+        sleepQuality: Int,
+        waterMl: Int,
+        steps: Int,
+        mood: String,
+        soreness: Int,
+        stress: Int,
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(savingDailyHealth = true) }
+            try {
+                val res = api.submitDailyHealth(
+                    DailyHealthRequest(
+                        sleepHours = sleepHours.coerceIn(0.0, 16.0),
+                        sleepQuality = sleepQuality.coerceIn(1, 5),
+                        waterMl = waterMl.coerceAtLeast(0),
+                        steps = steps.coerceAtLeast(0),
+                        mood = mood.ifBlank { "متعادل" },
+                        soreness = soreness.coerceIn(1, 5),
+                        stress = stress.coerceIn(1, 5),
+                    ),
+                )
+                val snap = res.data.snapshot ?: computeLocalSnapshot(_uiState.value.healthProfile, res.data.dailyHealth)
+                _uiState.update {
+                    it.copy(
+                        savingDailyHealth = false,
+                        dailyHealth = res.data.dailyHealth,
+                        healthSnapshot = snap,
+                        performanceData = it.performanceData?.copy(dailyHealth = res.data.dailyHealth, healthSnapshot = snap),
+                    )
+                }
+                showToast(res.data.message.ifBlank { "چک‌اپ امروز ثبت شد." }, ToastTone.SUCCESS)
+                loadPerformanceDashboard()
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(savingDailyHealth = false) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(savingDailyHealth = false) }
+                showToast("ثبت وضعیت روزانه با خطا مواجه شد.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    fun createWorkout(
+        title: String,
+        sport: String,
+        durationSec: Int,
+        distanceKm: Double,
+        rpe: Int,
+        avgHr: Int = 148,
+        elevationGainM: Int = 0,
+        notes: String = "",
+        routePoints: List<GpsTrackPoint> = emptyList(),
+        onSuccess: (() -> Unit)? = null,
+    ) {
+        val dur = durationSec.coerceAtLeast(10)
+        val profile = _uiState.value.healthProfile
+        val est = HealmoRustBridge.estimateWorkoutLoadModel(
+            sport = sport,
+            durationSec = dur,
+            weightKg = profile.weightKg,
+            rpe = rpe,
+        )
+        viewModelScope.launch {
+            _uiState.update { it.copy(savingWorkout = true) }
+            try {
+                val res = api.createWorkout(
+                    CreateWorkoutRequest(
+                        title = title.trim().ifBlank { "تمرین $sport" },
+                        sport = sport,
+                        durationSec = dur,
+                        distanceKm = distanceKm,
+                        caloriesKcal = est.caloriesKcal,
+                        trimpScore = est.trimpScore,
+                        rpe = rpe.coerceIn(1, 10),
+                        avgHr = avgHr,
+                        elevationGainM = elevationGainM,
+                        cityArea = _uiState.value.activeCity,
+                        notes = notes.trim(),
+                        routePoints = routePoints,
+                    ),
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        savingWorkout = false,
+                        workouts = listOf(res.data.workout) + state.workouts,
+                        unreadCount = state.unreadCount + 1,
+                    )
+                }
+                showToast(res.data.message.ifBlank { "تمرین با موفقیت ثبت شد." }, ToastTone.SUCCESS)
+                loadPerformanceDashboard()
+                onSuccess?.invoke()
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(savingWorkout = false) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(savingWorkout = false) }
+                showToast("ثبت تمرین انجام نشد.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    fun toggleWorkoutKudos(workoutId: Long) {
+        if (_uiState.value.togglingKudosWorkoutId == workoutId) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(togglingKudosWorkoutId = workoutId) }
+            try {
+                val res = api.toggleWorkoutKudos(workoutId)
+                _uiState.update { state ->
+                    state.copy(
+                        togglingKudosWorkoutId = null,
+                        workouts = state.workouts.map { w ->
+                            if (w.id == workoutId) {
+                                res.data.workout ?: w.copy(
+                                    hasKudos = res.data.hasKudos,
+                                    kudosCount = res.data.kudosCount,
+                                )
+                            } else {
+                                w
+                            }
+                        },
+                    )
+                }
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(togglingKudosWorkoutId = null) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(togglingKudosWorkoutId = null) }
+            }
+        }
+    }
+
+    fun createTabataPreset(
+        name: String,
+        workSec: Int,
+        restSec: Int,
+        rounds: Int,
+        sets: Int,
+        setRestSec: Int,
+        sport: String = "تاباتا",
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(savingTabataPreset = true) }
+            try {
+                val res = api.createTabataPreset(
+                    CreateTabataPresetRequest(
+                        name = name.trim().ifBlank { "پریست سفارشی" },
+                        workSec = workSec,
+                        restSec = restSec,
+                        rounds = rounds,
+                        sets = sets,
+                        setRestSec = setRestSec,
+                        sport = sport,
+                    ),
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        savingTabataPreset = false,
+                        tabataPresets = listOf(res.data.preset) + state.tabataPresets,
+                    )
+                }
+                showToast(res.data.message.ifBlank { "پریست تاباتا ذخیره شد." }, ToastTone.SUCCESS)
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(savingTabataPreset = false) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(savingTabataPreset = false) }
+                showToast("ذخیره پریست انجام نشد.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    private fun computeLocalSnapshot(profile: HealthProfile, daily: DailyHealthLog): HealthSnapshot {
+        return HealmoRustBridge.computeHealthSnapshotModel(
+            weightKg = profile.weightKg,
+            heightCm = profile.heightCm,
+            age = profile.age,
+            gender = profile.gender,
+            restingHr = profile.restingHr,
+            sleepHours = daily.sleepHours,
+            sleepQuality = daily.sleepQuality,
+            soreness = daily.soreness,
+            stress = daily.stress,
+            steps = daily.steps,
+            waterMl = daily.waterMl,
+            waterGoalMl = profile.waterGoalMl,
+        )
+    }
+
+    private fun parseIntOrNull(raw: String): Int? {
+        val ascii = toAsciiDigits(raw).trim()
+        return ascii.toIntOrNull()
+    }
+
+    private fun parseDoubleOrNull(raw: String): Double? {
+        val ascii = toAsciiDigits(raw).replace('٫', '.').replace('/', '.').trim()
+        return ascii.toDoubleOrNull()
+    }
+
+    private fun toAsciiDigits(input: String): String {
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            when (ch) {
+                in '\u06F0'..'\u06F9' -> sb.append(('0'.code + (ch.code - 0x06F0)).toChar())
+                in '\u0660'..'\u0669' -> sb.append(('0'.code + (ch.code - 0x0660)).toChar())
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    // =========================================================================
+    // Step 3: Sensor-Gated Live Health Tracking & Dual Local+Cloud Vault
+    // =========================================================================
+
+    fun refreshSensorPermissions(explicitSnapshot: SensorPermissionsSnapshot? = null) {
+        val runtime = explicitSnapshot ?: sensorEngine.readCurrentRuntimePermissions()
+        vault.saveSensorPermissions(runtime)
+        _uiState.update { it.copy(sensorPermissions = runtime) }
+    }
+
+    fun updatePermissionsFromSystemResult(grants: Map<String, Boolean>) {
+        val runtime = sensorEngine.readCurrentRuntimePermissions()
+        val hasLoc = runtime.location ||
+            (grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true) ||
+            (grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+        val hasAct = runtime.activity ||
+            (grants[android.Manifest.permission.ACTIVITY_RECOGNITION] == true)
+        val hasHr = runtime.heartRate ||
+            (grants[android.Manifest.permission.BODY_SENSORS] == true)
+        val snap = SensorPermissionsSnapshot(
+            granted = hasLoc || hasAct || hasHr,
+            location = hasLoc,
+            motion = hasAct || hasLoc || hasHr,
+            heartRate = hasHr,
+            activity = hasAct,
+        )
+        vault.saveSensorPermissions(snap)
+        _uiState.update { it.copy(sensorPermissions = snap) }
+        if (snap.hasAnyPermission) {
+            showToast("دسترسی سنسورهای گوشی فعال شد.", ToastTone.SUCCESS)
+        } else {
+            showToast("برای شروع پایش زنده، دسترسی حداقل یک سنسور الزامی است.", ToastTone.INFO)
+        }
+    }
+
+    fun selectTrainingMode(modeId: String) {
+        val mode = HealmoConstants.TRAINING_MODES.firstOrNull { it.id == modeId } ?: return
+        val activePrescription = _uiState.value.athleteInjuries.firstOrNull {
+            it.status == "in_rehab" || it.status == "urgent_visit"
+        }
+        val safeHr = if (mode.id == "rehab_physio") {
+            (activePrescription?.safeMaxHr ?: 0).takeIf { it > 0 } ?: 135
+        } else {
+            0
+        }
+        val safeG = if (mode.id == "rehab_physio") {
+            (activePrescription?.safeMaxGForce ?: 0.0).takeIf { it > 0.5 } ?: 1.8
+        } else {
+            0.0
+        }
+        _uiState.update {
+            it.copy(
+                selectedTrainingMode = mode.id,
+                activeSafeMaxHr = safeHr,
+                activeSafeMaxGForce = safeG,
+            )
+        }
+        recomputeLiveAnalysis()
+    }
+
+    fun startRehabModeFromPrescription(injury: InjuryReportDto) {
+        val safeHr = injury.safeMaxHr.takeIf { it > 0 } ?: 135
+        val safeG = injury.safeMaxGForce.takeIf { it > 0.5 } ?: 1.8
+        _uiState.update {
+            it.copy(
+                selectedTrainingMode = "rehab_physio",
+                activeSafeMaxHr = safeHr,
+                activeSafeMaxGForce = safeG,
+                performanceRequestedTabIndex = 0,
+            )
+        }
+        recomputeLiveAnalysis()
+        showToast(
+            "حالت بازتوانی ایمن فعال شد (سقف ضربان ${HealmoRustBridge.toPersian(safeHr)} • شتاب ${HealmoRustBridge.toPersianDecimal(safeG, 1)}G)",
+            ToastTone.INFO,
+        )
+    }
+
+    fun consumePerformanceRequestedTab() {
+        _uiState.update { it.copy(performanceRequestedTabIndex = null) }
+    }
+
+    fun startLiveSensorSession() {
+        val state = _uiState.value
+        val perms = state.sensorPermissions
+        if (!perms.hasAnyPermission) {
+            showToast("ابتدا دسترسی سنسورهای گوشی را تایید کنید.", ToastTone.ERROR)
+            return
+        }
+        if (state.isSensorSessionRunning && !state.isSensorSessionPaused) return
+
+        if (!state.isSensorSessionRunning) {
+            val started = sensorEngine.startStreaming(perms, state.healthProfile.restingHr)
+            if (!started) {
+                showToast("دسترسی سنسور برای شروع ثبت زنده فعال نیست.", ToastTone.ERROR)
+                return
+            }
+            activeClientLocalId = "hlm-tel-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(6)}"
+            activeSessionStartedIso = Instant.now().toString()
+            activeVitalSamples.clear()
+            activeHrSum = 0L
+            activeHrSamples = 0
+            activeObservedMaxHr = 0
+            activeAnomalyTriggered = false
+            activeAnomalySummary = ""
+            _uiState.update {
+                it.copy(
+                    isSensorSessionRunning = true,
+                    isSensorSessionPaused = false,
+                    liveSessionElapsedSec = 0,
+                )
+            }
+        } else {
+            _uiState.update { it.copy(isSensorSessionPaused = false) }
+        }
+
+        startSensorTicker()
+    }
+
+    fun pauseOrResumeLiveSensorSession() {
+        val state = _uiState.value
+        if (!state.isSensorSessionRunning) return
+        val nextPaused = !state.isSensorSessionPaused
+        _uiState.update { it.copy(isSensorSessionPaused = nextPaused) }
+        if (nextPaused) {
+            sensorTickerJob?.cancel()
+        } else {
+            startSensorTicker()
+        }
+    }
+
+    private fun startSensorTicker() {
+        sensorTickerJob?.cancel()
+        sensorTickerJob = viewModelScope.launch {
+            while (_uiState.value.isSensorSessionRunning && !_uiState.value.isSensorSessionPaused) {
+                delay(1000)
+                val curState = _uiState.value
+                val nextSec = curState.liveSessionElapsedSec + 1
+                sensorEngine.tickAdaptiveTelemetry(curState.selectedTrainingMode, nextSec)
+                val reading = sensorEngine.reading.value
+                val analysis = analyzeReadingWithRust(
+                    modeId = curState.selectedTrainingMode,
+                    reading = reading,
+                    elapsedSec = nextSec,
+                    safeMaxHr = curState.activeSafeMaxHr,
+                    safeMaxG = curState.activeSafeMaxGForce,
+                )
+
+                activeHrSum += analysis.smoothedHr.toLong()
+                activeHrSamples += 1
+                activeObservedMaxHr = maxOf(activeObservedMaxHr, analysis.smoothedHr)
+
+                if (analysis.impactDetected || analysis.hrAlert) {
+                    activeAnomalyTriggered = true
+                    activeAnomalySummary = analysis.safetyMessage
+                }
+
+                if (nextSec == 1 || nextSec % 3 == 0) {
+                    activeVitalSamples.add(
+                        VitalSampleDto(
+                            timestampSec = nextSec,
+                            hr = analysis.smoothedHr,
+                            spo2 = reading.estSpo2,
+                            gForce = analysis.gForce,
+                            cadence = analysis.cadenceSpm,
+                            speedKmh = reading.speedKmh,
+                            lat = reading.lat,
+                            lng = reading.lng,
+                        ),
+                    )
+                }
+
+                _uiState.update {
+                    it.copy(
+                        liveSessionElapsedSec = nextSec,
+                        liveSensorReading = reading,
+                        liveTelemetryAnalysis = analysis,
+                    )
+                }
+
+                if (nextSec % 15 == 0) {
+                    persistLocalCheckpoint(nextSec, reading, analysis)
+                }
+            }
+        }
+    }
+
+    fun simulateSensorImpactSpike() {
+        val state = _uiState.value
+        if (!state.sensorPermissions.hasAnyPermission) {
+            showToast("ابتدا دسترسی سنسورهای گوشی را فعال کنید.", ToastTone.ERROR)
+            return
+        }
+        if (!state.isSensorSessionRunning) {
+            startLiveSensorSession()
+        }
+        val ok = sensorEngine.simulateImpactSpike(state.sensorPermissions)
+        if (ok) {
+            val reading = sensorEngine.reading.value
+            val analysis = analyzeReadingWithRust(
+                modeId = _uiState.value.selectedTrainingMode,
+                reading = reading,
+                elapsedSec = _uiState.value.liveSessionElapsedSec.coerceAtLeast(1),
+                safeMaxHr = _uiState.value.activeSafeMaxHr,
+                safeMaxG = _uiState.value.activeSafeMaxGForce,
+            )
+            activeAnomalyTriggered = true
+            activeAnomalySummary = analysis.safetyMessage
+            _uiState.update {
+                it.copy(
+                    liveSensorReading = reading,
+                    liveTelemetryAnalysis = analysis,
+                )
+            }
+            showToast("ضربه ناگهانی ثبت شد! می‌توانید گزارش فوری به پزشک بفرستید.", ToastTone.ERROR)
+        }
+    }
+
+    fun openSosInjuryDialog() {
+        _uiState.update { it.copy(sosInjuryDialogOpen = true) }
+    }
+
+    fun dismissSosInjuryDialog() {
+        _uiState.update { it.copy(sosInjuryDialogOpen = false) }
+    }
+
+    fun stopAndSaveLiveSensorSession(
+        createWorkout: Boolean = true,
+        rpe: Int = 6,
+        notes: String = "",
+    ) {
+        val state = _uiState.value
+        if (!state.isSensorSessionRunning && state.liveSessionElapsedSec == 0) return
+
+        sensorTickerJob?.cancel()
+        sensorEngine.stopStreaming()
+
+        val reading = state.liveSensorReading
+        val duration = state.liveSessionElapsedSec.coerceAtLeast(10)
+        val analysis = analyzeReadingWithRust(
+            modeId = state.selectedTrainingMode,
+            reading = reading,
+            elapsedSec = duration,
+            safeMaxHr = state.activeSafeMaxHr,
+            safeMaxG = state.activeSafeMaxGForce,
+        )
+        val clientId = activeClientLocalId.ifBlank {
+            "hlm-tel-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(6)}"
+        }
+        val modeSpec = HealmoConstants.TRAINING_MODES.firstOrNull { it.id == state.selectedTrainingMode }
+        val avgHr = if (activeHrSamples > 0) (activeHrSum / activeHrSamples).toInt() else analysis.smoothedHr
+        val maxHr = maxOf(activeObservedMaxHr, analysis.smoothedHr)
+
+        val dto = TelemetrySessionDto(
+            id = 0L,
+            userId = state.user?.id ?: 1L,
+            clientLocalId = clientId,
+            trainingMode = state.selectedTrainingMode,
+            sport = modeSpec?.defaultSport ?: "دویدن",
+            title = "جلسه ${modeSpec?.title ?: "تمرین زنده"}",
+            startedAt = activeSessionStartedIso.ifBlank { Instant.now().minusSeconds(duration.toLong()).toString() },
+            endedAt = Instant.now().toString(),
+            durationSec = duration,
+            sensorPermissions = state.sensorPermissions,
+            avgHr = avgHr,
+            maxHr = maxHr,
+            estSpo2 = reading.estSpo2,
+            peakGForce = (reading.peakGForce * 100.0).roundToInt() / 100.0,
+            avgCadence = analysis.cadenceSpm,
+            stepsCount = reading.sessionSteps,
+            distanceKm = (reading.distanceKm * 100.0).roundToInt() / 100.0,
+            caloriesKcal = analysis.caloriesKcal.coerceAtLeast(1),
+            strainScore = analysis.strainScore,
+            anomalyDetected = activeAnomalyTriggered || analysis.impactDetected || analysis.hrAlert,
+            anomalySummary = activeAnomalySummary.ifBlank {
+                if (analysis.impactDetected || analysis.hrAlert) analysis.safetyMessage else ""
+            },
+            vitalSamples = activeVitalSamples.toList(),
+            summaryMetrics = buildJsonObject {
+                put("hr_zone_peak", analysis.hrZone)
+                put("device_source", reading.deviceSource)
+                put("local_vault", true)
+            },
+            deviceSource = reading.deviceSource,
+        )
+
+        // 1. Save locally on phone FIRST (offline-safe)
+        val localRecord = LocalTelemetrySessionRecord(
+            clientLocalId = clientId,
+            syncedToCloud = false,
+            remoteId = null,
+            session = dto,
+            rpe = rpe.coerceIn(1, 10),
+            notes = notes.ifBlank { "ثبت‌شده با سنسورهای گوشی در حالت ${modeSpec?.title ?: state.selectedTrainingMode}" },
+        )
+        val updatedLocal = vault.saveTelemetrySession(localRecord)
+        _uiState.update {
+            it.copy(
+                isSensorSessionRunning = false,
+                isSensorSessionPaused = false,
+                liveSessionElapsedSec = 0,
+                localTelemetrySessions = updatedLocal,
+                pendingTelemetrySyncCount = updatedLocal.count { rec -> !rec.syncedToCloud },
+            )
+        }
+        sensorEngine.resetSessionCounters()
+
+        // 2. Immediately attempt cloud sync to Go backend
+        viewModelScope.launch {
+            syncLocalRecordsToCloud(listOf(localRecord), createWorkout = createWorkout, announce = true)
+        }
+    }
+
+    fun flushPendingTelemetrySync() {
+        val pending = vault.getPendingTelemetrySessions()
+        if (pending.isEmpty()) {
+            showToast("همه جلسات محلی با سرور ابری همگام هستند.", ToastTone.INFO)
+            return
+        }
+        viewModelScope.launch {
+            syncLocalRecordsToCloud(pending, createWorkout = false, announce = true)
+        }
+    }
+
+    private suspend fun syncLocalRecordsToCloud(
+        records: List<LocalTelemetrySessionRecord>,
+        createWorkout: Boolean,
+        announce: Boolean,
+    ) {
+        if (records.isEmpty()) return
+        _uiState.update { it.copy(syncingTelemetry = true) }
+        try {
+            val inputs = records.map { rec ->
+                val s = rec.session
+                SyncTelemetrySessionInput(
+                    clientLocalId = rec.clientLocalId,
+                    workoutId = s.workoutId,
+                    trainingMode = s.trainingMode,
+                    sport = s.sport,
+                    title = s.title,
+                    startedAt = s.startedAt,
+                    endedAt = s.endedAt,
+                    durationSec = s.durationSec,
+                    sensorPermissions = s.sensorPermissions,
+                    avgHr = s.avgHr,
+                    maxHr = s.maxHr,
+                    estSpo2 = s.estSpo2,
+                    peakGForce = s.peakGForce,
+                    avgCadence = s.avgCadence,
+                    stepsCount = s.stepsCount,
+                    distanceKm = s.distanceKm,
+                    caloriesKcal = s.caloriesKcal,
+                    strainScore = s.strainScore,
+                    anomalyDetected = s.anomalyDetected,
+                    anomalySummary = s.anomalySummary,
+                    vitalSamples = s.vitalSamples,
+                    summaryMetrics = s.summaryMetrics,
+                    deviceSource = s.deviceSource,
+                    createWorkout = createWorkout,
+                    rpe = rec.rpe,
+                    notes = rec.notes,
+                )
+            }
+            val res = api.syncTelemetrySessions(SyncTelemetryRequest(sessions = inputs))
+            val updatedLocal = vault.markTelemetrySynced(res.data.sessions)
+            _uiState.update {
+                it.copy(
+                    syncingTelemetry = false,
+                    localTelemetrySessions = updatedLocal,
+                    pendingTelemetrySyncCount = updatedLocal.count { rec -> !rec.syncedToCloud },
+                )
+            }
+            if (announce) {
+                val msg = if (res.isOffline) {
+                    "جلسه در حافظه گوشی ذخیره شد (در صف همگام‌سازی ابری)."
+                } else {
+                    res.data.message.ifBlank { "جلسه در گوشی و سرور ابری با موفقیت ذخیره شد." }
+                }
+                showToast(msg, ToastTone.SUCCESS)
+            }
+            if (!res.isOffline) {
+                loadPerformanceDashboard()
+            }
+        } catch (e: HealmoApiException) {
+            _uiState.update { it.copy(syncingTelemetry = false) }
+            if (announce) showToast(e.message, ToastTone.ERROR)
+        } catch (_: Exception) {
+            _uiState.update { it.copy(syncingTelemetry = false) }
+            if (announce) showToast("ذخیره در گوشی انجام شد؛ همگام‌سازی ابری در تلاش بعدی انجام می‌شود.", ToastTone.INFO)
+        }
+    }
+
+    private fun persistLocalCheckpoint(
+        elapsedSec: Int,
+        reading: LiveSensorReading,
+        analysis: LiveTelemetryAnalysis,
+    ) {
+        val state = _uiState.value
+        val clientId = activeClientLocalId.ifBlank { return }
+        val modeSpec = HealmoConstants.TRAINING_MODES.firstOrNull { it.id == state.selectedTrainingMode }
+        val avgHr = if (activeHrSamples > 0) (activeHrSum / activeHrSamples).toInt() else analysis.smoothedHr
+        val dto = TelemetrySessionDto(
+            id = 0L,
+            userId = state.user?.id ?: 1L,
+            clientLocalId = clientId,
+            trainingMode = state.selectedTrainingMode,
+            sport = modeSpec?.defaultSport ?: "دویدن",
+            title = "جلسه زنده ${modeSpec?.title ?: ""}",
+            startedAt = activeSessionStartedIso,
+            endedAt = Instant.now().toString(),
+            durationSec = elapsedSec,
+            sensorPermissions = state.sensorPermissions,
+            avgHr = avgHr,
+            maxHr = maxOf(activeObservedMaxHr, analysis.smoothedHr),
+            estSpo2 = reading.estSpo2,
+            peakGForce = (reading.peakGForce * 100.0).roundToInt() / 100.0,
+            avgCadence = analysis.cadenceSpm,
+            stepsCount = reading.sessionSteps,
+            distanceKm = (reading.distanceKm * 100.0).roundToInt() / 100.0,
+            caloriesKcal = analysis.caloriesKcal,
+            strainScore = analysis.strainScore,
+            anomalyDetected = activeAnomalyTriggered,
+            anomalySummary = activeAnomalySummary,
+            vitalSamples = activeVitalSamples.toList(),
+            summaryMetrics = buildJsonObject {
+                put("checkpoint_sec", elapsedSec)
+                put("hr_zone", analysis.hrZone)
+            },
+            deviceSource = reading.deviceSource,
+        )
+        val updated = vault.saveTelemetrySession(
+            LocalTelemetrySessionRecord(
+                clientLocalId = clientId,
+                syncedToCloud = false,
+                session = dto,
+            ),
+        )
+        _uiState.update {
+            it.copy(
+                localTelemetrySessions = updated,
+                pendingTelemetrySyncCount = updated.count { rec -> !rec.syncedToCloud },
+            )
+        }
+    }
+
+    private fun recomputeLiveAnalysis() {
+        val state = _uiState.value
+        val analysis = analyzeReadingWithRust(
+            modeId = state.selectedTrainingMode,
+            reading = state.liveSensorReading,
+            elapsedSec = state.liveSessionElapsedSec,
+            safeMaxHr = state.activeSafeMaxHr,
+            safeMaxG = state.activeSafeMaxGForce,
+        )
+        _uiState.update { it.copy(liveTelemetryAnalysis = analysis) }
+    }
+
+    private fun analyzeReadingWithRust(
+        modeId: String,
+        reading: LiveSensorReading,
+        elapsedSec: Int,
+        safeMaxHr: Int,
+        safeMaxG: Double,
+    ): LiveTelemetryAnalysis {
+        val state = _uiState.value
+        return HealmoRustBridge.analyzeLiveTelemetryModel(
+            trainingMode = modeId,
+            accelX = reading.accelX,
+            accelY = reading.accelY,
+            accelZ = reading.accelZ,
+            gyroMag = reading.gyroMag,
+            stepDelta = reading.sessionSteps,
+            currentHr = reading.heartRate,
+            restingHr = state.healthProfile.restingHr,
+            maxHr = state.healthSnapshot.maxHr,
+            safeMaxHr = safeMaxHr,
+            safeMaxG = safeMaxG,
+            elapsedSec = elapsedSec,
+            weightKg = state.healthProfile.weightKg,
+        )
+    }
+
+    // =========================================================================
+    // Step 3: Care (Registered Doctors, Injury Dispatch) & Workout Gear Store
+    // =========================================================================
+
+    fun loadCareAndGearData() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(careLoading = true) }
+            try {
+                val docsRes = api.getDoctors()
+                val injRes = api.getAthleteInjuries()
+                val casesRes = api.getDoctorCases()
+                val gearRes = api.getWorkoutGear(
+                    trainingMode = _uiState.value.gearModeFilter.takeIf { it != "همه" },
+                    injuryTag = _uiState.value.gearInjuryFilter.takeIf { it != "همه" },
+                    q = _uiState.value.gearSearchQuery.trim().takeIf { it.isNotEmpty() },
+                )
+                val ordersRes = api.getGearOrders()
+                val telRes = api.getTelemetrySessions()
+
+                val mergedInjuries = vault.mergeRemoteInjuries(injRes.data.injuries)
+                val mergedTelemetry = vault.mergeRemoteTelemetrySessions(telRes.data.sessions)
+                val activeRehab = mergedInjuries.firstOrNull {
+                    it.status == "in_rehab" || it.status == "urgent_visit"
+                }
+
+                _uiState.update { state ->
+                    val currentMode = state.selectedTrainingMode
+                    state.copy(
+                        careLoading = false,
+                        doctors = docsRes.data.doctors,
+                        athleteInjuries = mergedInjuries,
+                        doctorCases = casesRes.data.cases,
+                        isDoctorAccount = casesRes.data.isDoctor || state.user?.role == "doctor",
+                        gearCatalog = gearRes.data.items,
+                        gearOrders = ordersRes.data.orders,
+                        localTelemetrySessions = mergedTelemetry,
+                        pendingTelemetrySyncCount = mergedTelemetry.count { rec -> !rec.syncedToCloud },
+                        activeSafeMaxHr = if (currentMode == "rehab_physio" && activeRehab != null && activeRehab.safeMaxHr > 0) {
+                            activeRehab.safeMaxHr
+                        } else {
+                            state.activeSafeMaxHr
+                        },
+                        activeSafeMaxGForce = if (currentMode == "rehab_physio" && activeRehab != null && activeRehab.safeMaxGForce > 0.5) {
+                            activeRehab.safeMaxGForce
+                        } else {
+                            state.activeSafeMaxGForce
+                        },
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(careLoading = false) }
+            }
+        }
+    }
+
+    fun registerAsDoctor(
+        fullName: String,
+        medicalCouncilCode: String,
+        specialty: String,
+        clinicName: String,
+        city: String,
+        bio: String,
+        supportedSports: List<String>,
+        yearsExperience: Int,
+        consultationFeeToman: Int,
+        acceptsEmergency: Boolean,
+    ) {
+        if (medicalCouncilCode.isBlank() || specialty.isBlank() || clinicName.isBlank()) {
+            showToast("کد نظام پزشکی، تخصص و نام کلینیک الزامی است.", ToastTone.ERROR)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(registeringDoctor = true) }
+            try {
+                val res = api.registerDoctor(
+                    RegisterDoctorRequest(
+                        fullName = fullName.trim().takeIf { it.isNotEmpty() },
+                        medicalCouncilCode = medicalCouncilCode.trim(),
+                        specialty = specialty.trim(),
+                        clinicName = clinicName.trim(),
+                        city = city.trim(),
+                        bio = bio.trim(),
+                        supportedSports = supportedSports.ifEmpty { listOf("پدل", "دویدن") },
+                        yearsExperience = yearsExperience.coerceAtLeast(1),
+                        consultationFeeToman = consultationFeeToman.coerceAtLeast(0),
+                        acceptsEmergency = acceptsEmergency,
+                    ),
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        registeringDoctor = false,
+                        user = res.data.user,
+                        isDoctorAccount = true,
+                        doctors = listOf(res.data.doctorProfile) + state.doctors.filterNot { it.userId == res.data.doctorProfile.userId },
+                    )
+                }
+                showToast(res.data.message.ifBlank { "پروفایل پزشک ورزشی فعال شد." }, ToastTone.SUCCESS)
+                loadCareAndGearData()
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(registeringDoctor = false) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(registeringDoctor = false) }
+                showToast("ثبت‌نام پزشک با خطا مواجه شد.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    fun submitInjuryReport(
+        doctorUserId: Long,
+        trainingMode: String,
+        sport: String,
+        injuredArea: String,
+        severity: String,
+        painLevel: Int,
+        triggerType: String,
+        description: String,
+        peakGForceOverride: Double? = null,
+        hrOverride: Int? = null,
+        onSuccess: (() -> Unit)? = null,
+    ) {
+        if (doctorUserId <= 0L) {
+            showToast("لطفاً یک پزشک متخصص انتخاب کنید.", ToastTone.ERROR)
+            return
+        }
+        if (injuredArea.isBlank()) {
+            showToast("ناحیه آسیب‌دیده را مشخص کنید.", ToastTone.ERROR)
+            return
+        }
+        val state = _uiState.value
+        val latestRecord = state.localTelemetrySessions.firstOrNull()
+        val latestRemoteId = latestRecord?.remoteId ?: latestRecord?.session?.id?.takeIf { it > 0L }
+        val reading = state.liveSensorReading
+        val analysis = state.liveTelemetryAnalysis
+
+        val peakG = peakGForceOverride ?: maxOf(reading.peakGForce, latestRecord?.session?.peakGForce ?: 1.0)
+        val hrIncident = hrOverride ?: if (state.isSensorSessionRunning) analysis.smoothedHr else (latestRecord?.session?.maxHr ?: state.healthProfile.restingHr + 40)
+
+        val telemetryObj = buildJsonObject {
+            put("training_mode", trainingMode)
+            put("peak_g_force", (peakG * 100.0).roundToInt() / 100.0)
+            put("hr_at_incident", hrIncident)
+            put("est_spo2", reading.estSpo2)
+            put("strain_score", analysis.strainScore)
+            put("elapsed_sec", state.liveSessionElapsedSec)
+        }
+        val healthObj = buildJsonObject {
+            put("age", state.healthProfile.age)
+            put("weight_kg", state.healthProfile.weightKg)
+            put("resting_hr", state.healthProfile.restingHr)
+            put("max_hr", state.healthSnapshot.maxHr)
+            put("readiness_score", state.healthSnapshot.readinessScore)
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(submittingInjury = true) }
+            try {
+                val res = api.reportInjury(
+                    CreateInjuryReportRequest(
+                        doctorUserId = doctorUserId,
+                        telemetrySessionId = latestRemoteId,
+                        clientLocalId = "inj-${System.currentTimeMillis()}",
+                        trainingMode = trainingMode,
+                        sport = sport,
+                        injuredArea = injuredArea.trim(),
+                        severity = severity,
+                        painLevel = painLevel.coerceIn(1, 10),
+                        triggerType = triggerType,
+                        description = description.trim().ifBlank { "درد یا فشار حین تمرین $sport" },
+                        peakGForce = (peakG * 100.0).roundToInt() / 100.0,
+                        hrAtIncident = hrIncident,
+                        gpsLat = reading.lat,
+                        gpsLng = reading.lng,
+                        attachedTelemetry = telemetryObj,
+                        attachedHealthSnapshot = healthObj,
+                    ),
+                )
+                val updatedInjuries = vault.saveInjuryReport(res.data.injuryReport)
+                _uiState.update {
+                    it.copy(
+                        submittingInjury = false,
+                        athleteInjuries = updatedInjuries,
+                        sosInjuryDialogOpen = false,
+                        unreadCount = it.unreadCount + 1,
+                    )
+                }
+                showToast(res.data.message.ifBlank { "گزارش آسیب برای پزشک ارسال شد." }, ToastTone.SUCCESS)
+                loadCareAndGearData()
+                onSuccess?.invoke()
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(submittingInjury = false) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(submittingInjury = false) }
+                showToast("ارسال گزارش آسیب انجام نشد.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    fun respondToDoctorCase(
+        caseId: Long,
+        status: String,
+        diagnosis: String,
+        rehabPlan: String,
+        restDays: Int,
+        safeMaxHr: Int,
+        safeMaxGForce: Double,
+        recommendedGearIds: List<Long>,
+        onSuccess: (() -> Unit)? = null,
+    ) {
+        if (diagnosis.isBlank() || rehabPlan.isBlank()) {
+            showToast("تشخیص و برنامه بازتوانی الزامی است.", ToastTone.ERROR)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(respondingCaseId = caseId) }
+            try {
+                val res = api.respondToDoctorCase(
+                    caseId = caseId,
+                    req = DoctorCaseRespondRequest(
+                        status = status,
+                        doctorDiagnosis = diagnosis.trim(),
+                        doctorRehabPlan = rehabPlan.trim(),
+                        restDays = restDays.coerceIn(0, 365),
+                        safeMaxHr = safeMaxHr.coerceIn(70, 220),
+                        safeMaxGForce = safeMaxGForce.coerceIn(0.5, 10.0),
+                        recommendedGearIds = recommendedGearIds,
+                    ),
+                )
+                val updated = res.data.doctorCase
+                _uiState.update { state ->
+                    state.copy(
+                        respondingCaseId = null,
+                        doctorCases = state.doctorCases.map { if (it.id == caseId) updated else it },
+                        athleteInjuries = state.athleteInjuries.map { if (it.id == caseId) updated else it },
+                    )
+                }
+                showToast(res.data.message.ifBlank { "نسخه بازتوانی برای ورزشکار ارسال شد." }, ToastTone.SUCCESS)
+                onSuccess?.invoke()
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(respondingCaseId = null) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(respondingCaseId = null) }
+                showToast("ثبت پاسخ پزشک با خطا مواجه شد.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    fun setGearFilters(
+        trainingMode: String? = null,
+        injuryTag: String? = null,
+        query: String? = null,
+    ) {
+        _uiState.update {
+            it.copy(
+                gearModeFilter = trainingMode ?: it.gearModeFilter,
+                gearInjuryFilter = injuryTag ?: it.gearInjuryFilter,
+                gearSearchQuery = query ?: it.gearSearchQuery,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val s = _uiState.value
+                val res = api.getWorkoutGear(
+                    trainingMode = s.gearModeFilter.takeIf { it != "همه" },
+                    injuryTag = s.gearInjuryFilter.takeIf { it != "همه" },
+                    q = s.gearSearchQuery.trim().takeIf { it.isNotEmpty() },
+                )
+                _uiState.update { it.copy(gearCatalog = res.data.items) }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun addGearToCart(gear: WorkoutGearItemDto) {
+        val current = _uiState.value.gearCart.toMutableList()
+        val idx = current.indexOfFirst { it.gear.id == gear.id }
+        if (idx >= 0) {
+            current[idx] = current[idx].copy(quantity = (current[idx].quantity + 1).coerceAtMost(gear.stockCount.coerceAtLeast(1)))
+        } else {
+            current.add(LocalGearCartItem(gear = gear, quantity = 1))
+        }
+        vault.saveGearCart(current)
+        _uiState.update { it.copy(gearCart = current) }
+        showToast("«${gear.name}» به سبد تجهیزات اضافه شد.", ToastTone.SUCCESS)
+    }
+
+    fun addRecommendedGearListToCart(items: List<WorkoutGearItemDto>) {
+        if (items.isEmpty()) return
+        val current = _uiState.value.gearCart.toMutableList()
+        for (gear in items) {
+            val idx = current.indexOfFirst { it.gear.id == gear.id }
+            if (idx < 0) {
+                current.add(LocalGearCartItem(gear = gear, quantity = 1))
+            }
+        }
+        vault.saveGearCart(current)
+        _uiState.update { it.copy(gearCart = current) }
+        showToast("${HealmoRustBridge.toPersian(items.size)} تجهیز تجویزی به سبد خرید اضافه شد.", ToastTone.SUCCESS)
+    }
+
+    fun updateCartItemQuantity(gearId: Long, delta: Int) {
+        val current = _uiState.value.gearCart.toMutableList()
+        val idx = current.indexOfFirst { it.gear.id == gearId }
+        if (idx < 0) return
+        val nextQty = current[idx].quantity + delta
+        if (nextQty <= 0) {
+            current.removeAt(idx)
+        } else {
+            val maxStock = current[idx].gear.stockCount.coerceAtLeast(1)
+            current[idx] = current[idx].copy(quantity = nextQty.coerceAtMost(maxStock))
+        }
+        vault.saveGearCart(current)
+        _uiState.update { it.copy(gearCart = current) }
+    }
+
+    fun checkoutGearOrder(
+        city: String,
+        shippingAddress: String,
+        notes: String = "",
+        onSuccess: (() -> Unit)? = null,
+    ) {
+        val cart = _uiState.value.gearCart
+        if (cart.isEmpty()) {
+            showToast("سبد خرید تجهیزات خالی است.", ToastTone.ERROR)
+            return
+        }
+        if (shippingAddress.isBlank()) {
+            showToast("نشانی ارسال سفارش را وارد کنید.", ToastTone.ERROR)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(checkingOutGear = true) }
+            try {
+                val res = api.createGearOrder(
+                    CreateGearOrderRequest(
+                        trainingMode = _uiState.value.selectedTrainingMode,
+                        city = city.trim().ifBlank { _uiState.value.activeCity },
+                        shippingAddress = shippingAddress.trim(),
+                        notes = notes.trim().takeIf { it.isNotEmpty() },
+                        items = cart.map { GearOrderItemInput(gearId = it.gear.id, quantity = it.quantity) },
+                    ),
+                )
+                vault.saveGearCart(emptyList())
+                _uiState.update { state ->
+                    state.copy(
+                        checkingOutGear = false,
+                        gearCart = emptyList(),
+                        gearOrders = listOf(res.data.order) + state.gearOrders,
+                        unreadCount = state.unreadCount + 1,
+                    )
+                }
+                showToast(res.data.message.ifBlank { "سفارش تجهیزات با موفقیت ثبت شد." }, ToastTone.SUCCESS)
+                onSuccess?.invoke()
+            } catch (e: HealmoApiException) {
+                _uiState.update { it.copy(checkingOutGear = false) }
+                showToast(e.message, ToastTone.ERROR)
+            } catch (_: Exception) {
+                _uiState.update { it.copy(checkingOutGear = false) }
+                showToast("ثبت سفارش تجهیزات با خطا مواجه شد.", ToastTone.ERROR)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sensorTickerJob?.cancel()
+        sensorEngine.stopStreaming()
     }
 }

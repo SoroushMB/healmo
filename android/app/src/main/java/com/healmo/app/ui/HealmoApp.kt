@@ -40,10 +40,12 @@ import com.healmo.app.ui.components.HealmoToastOverlay
 import com.healmo.app.ui.components.HostActivityBottomSheet
 import com.healmo.app.ui.components.VenueBookingBottomSheet
 import com.healmo.app.ui.screens.AuthAndSurveyScreen
+import com.healmo.app.ui.screens.CareAndGearScreen
 import com.healmo.app.ui.screens.ClubsScreen
 import com.healmo.app.ui.screens.ExploreScreen
 import com.healmo.app.ui.screens.HomeScreen
 import com.healmo.app.ui.screens.NotificationsScreen
+import com.healmo.app.ui.screens.PerformanceScreen
 import com.healmo.app.ui.screens.ProfileScreen
 import com.healmo.app.ui.screens.StandingsScreen
 import com.healmo.app.ui.theme.HealmoTheme
@@ -106,6 +108,7 @@ fun HealmoApp(
                         HealmoBottomBar(
                             currentRoute = currentRoute,
                             unreadCount = state.unreadCount,
+                            cartCount = state.gearCart.sumOf { it.quantity },
                             onNavigate = { tab ->
                                 navController.navigate(tab.route) {
                                     popUpTo(BottomNavRoute.HOME.route) { saveState = true }
@@ -189,6 +192,16 @@ fun HealmoApp(
                                     onNavigateClubs = {
                                         navController.navigate("clubs")
                                     },
+                                    onNavigatePerformance = {
+                                        navController.navigate(BottomNavRoute.PERFORMANCE.route) {
+                                            popUpTo(BottomNavRoute.HOME.route) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    onNavigateNotifications = {
+                                        navController.navigate("notifications")
+                                    },
                                 )
                             }
 
@@ -205,15 +218,33 @@ fun HealmoApp(
                                 )
                             }
 
-                            composable(BottomNavRoute.NOTIFICATIONS.route) {
+                            composable(BottomNavRoute.PERFORMANCE.route) {
+                                PerformanceScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                )
+                            }
+
+                            composable(BottomNavRoute.CARE.route) {
+                                CareAndGearScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    onNavigateToRehabTracker = {
+                                        navController.navigate(BottomNavRoute.PERFORMANCE.route) {
+                                            popUpTo(BottomNavRoute.HOME.route) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                )
+                            }
+
+                            composable("notifications") {
                                 NotificationsScreen(
                                     state = state,
                                     viewModel = viewModel,
                                     onBackHome = {
-                                        navController.navigate(BottomNavRoute.HOME.route) {
-                                            popUpTo(BottomNavRoute.HOME.route) { inclusive = false }
-                                            launchSingleTop = true
-                                        }
+                                        navController.popBackStack()
                                     },
                                 )
                             }

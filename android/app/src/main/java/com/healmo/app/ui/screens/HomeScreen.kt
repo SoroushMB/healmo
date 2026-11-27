@@ -1,8 +1,10 @@
 package com.healmo.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +53,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -84,6 +89,8 @@ fun HomeScreen(
     onNavigateExplore: (ExploreMode, String?) -> Unit,
     onNavigateStandings: () -> Unit,
     onNavigateClubs: () -> Unit,
+    onNavigatePerformance: () -> Unit,
+    onNavigateNotifications: () -> Unit,
 ) {
     val colors = HealmoTheme.colors
     val context = LocalContext.current
@@ -189,40 +196,85 @@ fun HomeScreen(
                     )
                 }
 
-                // City Picker Pill
-                Surface(
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .clip(CircleShape)
-                        .clickable { viewModel.setCityPickerOpen(true) },
-                    shape = CircleShape,
-                    color = Color(0xCC101216),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    // Notifications Bell Pill + Unread Badge
+                    Box {
+                        Surface(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onNavigateNotifications),
+                            shape = CircleShape,
+                            color = Color(0xCC101216),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Notifications,
+                                    contentDescription = "اعلان‌ها",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        if (state.unreadCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 3.dp, y = (-3).dp)
+                                    .clip(CircleShape)
+                                    .background(colors.lime)
+                                    .border(1.5.dp, Color(0xFF090B2A), CircleShape)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = HealmoRustBridge.toPersian(state.unreadCount),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = colors.onLime,
+                                )
+                            }
+                        }
+                    }
+
+                    // City Picker Pill
+                    Surface(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { viewModel.setCityPickerOpen(true) },
+                        shape = CircleShape,
+                        color = Color(0xCC101216),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocationOn,
-                            contentDescription = null,
-                            tint = colors.lime,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = state.activeCity,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.75f),
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = colors.lime,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = state.activeCity,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.75f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -365,6 +417,16 @@ fun HomeScreen(
                         }
                     }
                 }
+
+                // Readiness Summary Teaser Card (Rust Sports-Science Engine)
+                ReadinessSummaryTeaserCard(
+                    score = state.healthSnapshot.readinessScore,
+                    label = state.healthSnapshot.readinessLabel,
+                    sleepHours = state.dailyHealth.sleepHours,
+                    waterMl = state.dailyHealth.waterMl,
+                    steps = state.dailyHealth.steps,
+                    onClick = onNavigatePerformance,
+                )
 
                 // Personalized Customized Offers Section (Rust + Go /api/offers)
                 if (state.customizedOffers.isNotEmpty()) {
@@ -605,6 +667,116 @@ private fun PulseStatTile(
                 color = colors.textMuted,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+@Composable
+private fun ReadinessSummaryTeaserCard(
+    score: Int,
+    label: String,
+    sleepHours: Double,
+    waterMl: Int,
+    steps: Int,
+    onClick: () -> Unit,
+) {
+    val colors = HealmoTheme.colors
+    val ringColor = if (score >= 80) Color(0xFF10B981) else if (score >= 60) colors.cobalt else Color(0xFFF59E0B)
+    val trackColor = colors.surfaceSubtle
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.limeSoftBorder.copy(alpha = if (colors.isDark) 0.45f else 0.9f)),
+        shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(60.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = 6.dp.toPx()
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 135f,
+                        sweepAngle = 270f,
+                        useCenter = false,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        color = ringColor,
+                        startAngle = 135f,
+                        sweepAngle = 270f * (score.coerceIn(0, 100) / 100f),
+                        useCenter = false,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
+                Text(
+                    text = HealmoRustBridge.toPersian(score),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = colors.textPrimary,
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "آمادگی امروز: $label",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                    )
+                }
+                Text(
+                    text = "خواب ${HealmoRustBridge.toPersianDecimal(sleepHours, 1)}س • آب ${HealmoRustBridge.toPersian(waterMl)} م‌ل • ${HealmoRustBridge.toPersian(steps)} گام",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = colors.lime,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "تحلیل",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.onLime,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronLeft,
+                        contentDescription = null,
+                        tint = colors.onLime,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
         }
     }
 }

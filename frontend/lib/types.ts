@@ -1,3 +1,33 @@
+export type UserRole = "athlete" | "doctor";
+
+export type TrainingModeId =
+  | "endurance_gps"
+  | "hiit_tabata"
+  | "racket_court"
+  | "strength_hypertrophy"
+  | "mobility_recovery"
+  | "rehab_physio";
+
+export interface DoctorProfile {
+  user_id: number;
+  full_name?: string;
+  email?: string;
+  medical_council_code: string;
+  specialty: string;
+  clinic_name: string;
+  city: string;
+  bio: string;
+  supported_sports: string[];
+  years_experience: number;
+  consultation_fee_toman: number;
+  consultation_fee_label?: string;
+  rating: number;
+  is_verified: boolean;
+  accepts_emergency: boolean;
+  avatar_url: string;
+  updated_at?: string;
+}
+
 export interface User {
   id: number;
   email?: string;
@@ -6,6 +36,8 @@ export interface User {
   bio: string;
   avatar_url: string;
   banner_url: string;
+  role?: UserRole | string;
+  doctor_profile?: DoctorProfile | null;
   onboarding_completed?: boolean;
   survey_completed?: boolean;
   preferred_sports?: string[];
@@ -27,6 +59,14 @@ export interface UserSurvey {
   level_label?: string;
   skill_level: string;
   weekly_frequency?: number;
+  age?: number;
+  gender?: string;
+  height_cm?: number;
+  weight_kg?: number;
+  resting_hr?: number;
+  injuries?: string;
+  daily_steps_goal?: number;
+  daily_water_goal_ml?: number;
   completed_at?: string;
 }
 
@@ -103,6 +143,15 @@ export interface LogoutResponse {
 export interface SubmitSurveyRequest {
   full_name: string;
   city: string;
+  role?: UserRole;
+  medical_council_code?: string;
+  specialty?: string;
+  clinic_name?: string;
+  doctor_bio?: string;
+  supported_sports?: string[];
+  consultation_fee_toman?: number;
+  years_experience?: number;
+  accepts_emergency?: boolean;
   preferred_sports?: string[];
   favorite_sports: string[];
   goal: string;
@@ -110,6 +159,14 @@ export interface SubmitSurveyRequest {
   level_label?: string;
   skill_level: string;
   weekly_frequency?: number;
+  age?: number;
+  gender?: string;
+  height_cm?: number;
+  weight_kg?: number;
+  resting_hr?: number;
+  injuries?: string;
+  daily_steps_goal?: number;
+  daily_water_goal_ml?: number;
 }
 
 export interface SubmitSurveyResponse {
@@ -372,4 +429,579 @@ export interface BadgesResponse {
   badges: Badge[];
   earned_count: number;
   total: number;
+}
+
+export type PerformanceRange = "7d" | "30d" | "90d";
+
+export interface HealthProfile {
+  user_id?: number;
+  age: number;
+  gender: "male" | "female" | "other" | string;
+  height_cm: number;
+  weight_kg: number;
+  target_weight_kg: number;
+  resting_hr: number;
+  max_hr?: number;
+  bmi?: number;
+  bmi_category?: string;
+  bmr?: number;
+  injuries: string;
+  daily_steps_goal: number;
+  daily_water_goal_ml: number;
+  daily_sleep_goal_hours?: number;
+  updated_at?: string;
+}
+
+export interface HeartRateZone {
+  zone: "Z1" | "Z2" | "Z3" | "Z4" | "Z5" | string;
+  label: string;
+  description?: string;
+  min_bpm: number;
+  max_bpm: number;
+  minutes: number;
+  percent: number;
+  color_hex: string;
+}
+
+export interface UpdateHealthProfileRequest {
+  age: number;
+  gender: string;
+  height_cm: number;
+  weight_kg: number;
+  target_weight_kg?: number;
+  resting_hr: number;
+  injuries?: string;
+  daily_steps_goal?: number;
+  daily_water_goal_ml?: number;
+  daily_sleep_goal_hours?: number;
+}
+
+export interface UpdateHealthProfileResponse {
+  health_profile: HealthProfile;
+  hr_zones: HeartRateZone[];
+  message: string;
+}
+
+export interface DailyHealthLog {
+  id?: number;
+  date: string;
+  date_label?: string;
+  sleep_hours: number;
+  sleep_quality: number;
+  water_ml: number;
+  steps_count: number;
+  mood: number;
+  soreness: number;
+  stress: number;
+  resting_hr?: number;
+  weight_kg?: number;
+  readiness_score: number;
+  notes?: string;
+}
+
+export interface LogDailyHealthRequest {
+  date?: string;
+  sleep_hours: number;
+  sleep_quality: number;
+  water_ml: number;
+  steps_count: number;
+  mood: number;
+  soreness: number;
+  stress: number;
+  resting_hr?: number;
+  weight_kg?: number;
+  notes?: string;
+}
+
+export interface LogDailyHealthResponse {
+  today_log: DailyHealthLog;
+  readiness_score: number;
+  readiness_label: string;
+  readiness_advice: string;
+  message: string;
+}
+
+export interface RoutePoint {
+  lat: number;
+  lng: number;
+  ele?: number;
+  hr?: number;
+  pace_sec_per_km?: number;
+  timestamp_sec?: number;
+  km_split?: number;
+}
+
+export interface TabataSummary {
+  rounds: number;
+  cycles: number;
+  work_sec: number;
+  rest_sec: number;
+  preset_name?: string;
+}
+
+export interface Workout {
+  id: number;
+  user_id?: number;
+  title: string;
+  sport: string;
+  workout_type: "outdoor_gps" | "tabata_hiit" | "indoor_session" | string;
+  date_label: string;
+  start_time_label?: string;
+  duration_sec: number;
+  distance_km: number;
+  elevation_gain_m: number;
+  calories: number;
+  avg_hr?: number;
+  max_hr?: number;
+  avg_pace_sec_per_km?: number;
+  rpe: number;
+  feeling?: string;
+  gear?: string;
+  notes?: string;
+  city?: string;
+  route_name?: string;
+  route_points: RoutePoint[];
+  kudos_count: number;
+  has_kudos: boolean;
+  training_load?: number;
+  tabata_summary?: TabataSummary;
+  created_at?: string;
+}
+
+export interface CreateWorkoutRequest {
+  title: string;
+  sport: string;
+  workout_type: "outdoor_gps" | "tabata_hiit" | "indoor_session" | string;
+  duration_sec: number;
+  distance_km: number;
+  elevation_gain_m: number;
+  calories: number;
+  avg_hr?: number;
+  max_hr?: number;
+  avg_pace_sec_per_km?: number;
+  rpe: number;
+  feeling?: string;
+  gear?: string;
+  notes?: string;
+  city?: string;
+  route_name?: string;
+  route_points?: RoutePoint[];
+  tabata_summary?: TabataSummary;
+}
+
+export interface WorkoutsResponse {
+  workouts: Workout[];
+  total: number;
+}
+
+export interface WorkoutDetailResponse {
+  workout: Workout;
+}
+
+export interface CreateWorkoutResponse {
+  workout: Workout;
+  message: string;
+}
+
+export interface ToggleKudosResponse {
+  workout_id: number;
+  kudos_count: number;
+  has_kudos: boolean;
+  message: string;
+}
+
+export interface TabataPreset {
+  id: number | string;
+  name: string;
+  description?: string;
+  prepare_sec: number;
+  work_sec: number;
+  rest_sec: number;
+  rounds: number;
+  cycles: number;
+  cycle_rest_sec: number;
+  met_value?: number;
+  exercises: string[];
+  is_custom?: boolean;
+}
+
+export interface CreateTabataPresetRequest {
+  name: string;
+  description?: string;
+  prepare_sec: number;
+  work_sec: number;
+  rest_sec: number;
+  rounds: number;
+  cycles: number;
+  cycle_rest_sec: number;
+  exercises?: string[];
+}
+
+export interface CreateTabataPresetResponse {
+  preset: TabataPreset;
+  message: string;
+}
+
+export interface ActivitySeriesPoint {
+  date: string;
+  label: string;
+  distance_km: number;
+  calories: number;
+  active_minutes: number;
+  training_load: number;
+  workouts_count: number;
+  sleep_hours: number;
+  weight_kg: number;
+  readiness_score: number;
+  water_ml: number;
+  steps_count: number;
+}
+
+export interface SportBreakdownItem {
+  sport: string;
+  minutes: number;
+  calories: number;
+  sessions: number;
+  percent: number;
+  color_hex: string;
+}
+
+export interface ConsistencyDay {
+  date: string;
+  label: string;
+  active_minutes: number;
+  intensity: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface PerformanceSummary {
+  total_distance_km: number;
+  total_calories: number;
+  total_active_minutes: number;
+  total_workouts: number;
+  total_elevation_m: number;
+  current_streak_days: number;
+  weekly_goal_minutes: number;
+  weekly_completed_minutes: number;
+  avg_readiness: number;
+  avg_sleep_hours: number;
+}
+
+export interface PerformanceDashboardResponse {
+  range: PerformanceRange;
+  health_profile: HealthProfile;
+  today_log: DailyHealthLog;
+  readiness_score: number;
+  readiness_label: string;
+  readiness_advice: string;
+  hr_zones: HeartRateZone[];
+  summary: PerformanceSummary;
+  series: ActivitySeriesPoint[];
+  sport_breakdown: SportBreakdownItem[];
+  consistency_heatmap: ConsistencyDay[];
+  recent_workouts: Workout[];
+  tabata_presets: TabataPreset[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Step 2: Sensor-Gated Telemetry, Doctors, Injury Dispatch & Gear Store     */
+/* -------------------------------------------------------------------------- */
+
+export interface SensorPermissionsSnapshot {
+  granted: boolean;
+  location: boolean;
+  motion: boolean;
+  heart_rate: boolean;
+  activity: boolean;
+}
+
+export interface VitalSample {
+  timestamp_sec: number;
+  hr: number;
+  spo2: number;
+  g_force: number;
+  cadence?: number;
+  speed_kmh?: number;
+  lat?: number;
+  lng?: number;
+}
+
+export interface TelemetrySession {
+  id: number;
+  user_id: number;
+  client_local_id: string;
+  workout_id?: number | null;
+  training_mode: TrainingModeId | string;
+  sport: string;
+  title: string;
+  started_at: string;
+  ended_at: string;
+  duration_sec: number;
+  sensor_permissions: SensorPermissionsSnapshot;
+  avg_hr: number;
+  max_hr: number;
+  est_spo2: number;
+  peak_g_force: number;
+  avg_cadence: number;
+  steps_count: number;
+  distance_km: number;
+  calories_kcal: number;
+  strain_score: number;
+  anomaly_detected: boolean;
+  anomaly_summary: string;
+  vital_samples: VitalSample[];
+  summary_metrics: Record<string, unknown>;
+  device_source: string;
+  created_at?: string;
+}
+
+export interface SyncTelemetrySessionInput {
+  client_local_id: string;
+  workout_id?: number | null;
+  training_mode: TrainingModeId | string;
+  sport: string;
+  title: string;
+  started_at: string;
+  ended_at: string;
+  duration_sec: number;
+  sensor_permissions: SensorPermissionsSnapshot;
+  avg_hr: number;
+  max_hr: number;
+  est_spo2: number;
+  peak_g_force: number;
+  avg_cadence: number;
+  steps_count: number;
+  distance_km: number;
+  calories_kcal: number;
+  strain_score: number;
+  anomaly_detected: boolean;
+  anomaly_summary: string;
+  vital_samples: VitalSample[];
+  summary_metrics: Record<string, unknown>;
+  device_source: string;
+  create_workout?: boolean;
+  rpe?: number;
+  notes?: string;
+}
+
+export interface SyncTelemetryRequest {
+  sessions: SyncTelemetrySessionInput[];
+}
+
+export interface SyncTelemetryResponse {
+  synced_count: number;
+  sessions: TelemetrySession[];
+  message: string;
+}
+
+export interface TelemetryListResponse {
+  sessions: TelemetrySession[];
+  total: number;
+}
+
+export interface DoctorsListResponse {
+  doctors: DoctorProfile[];
+  total: number;
+}
+
+export interface RegisterDoctorRequest {
+  full_name?: string;
+  medical_council_code: string;
+  specialty: string;
+  clinic_name: string;
+  city: string;
+  bio: string;
+  supported_sports: string[];
+  years_experience: number;
+  consultation_fee_toman: number;
+  accepts_emergency?: boolean;
+  avatar_url?: string;
+}
+
+export interface RegisterDoctorResponse {
+  user: User;
+  doctor_profile: DoctorProfile;
+  message: string;
+}
+
+export interface WorkoutGearItem {
+  id: number;
+  slug: string;
+  name: string;
+  brand: string;
+  category: string;
+  sport: string;
+  training_modes: string[];
+  injury_tags: string[];
+  price_toman: number;
+  original_price_toman: number;
+  price_label: string;
+  rating: number;
+  stock_count: number;
+  badge_label: string;
+  why_needed: string;
+  features: string[];
+  image_url: string;
+}
+
+export interface GearListResponse {
+  items: WorkoutGearItem[];
+  total: number;
+}
+
+export interface GearOrderItem {
+  gear_id: number;
+  quantity: number;
+  name?: string;
+  unit_price_toman?: number;
+  subtotal_toman?: number;
+  price_label?: string;
+  image_url?: string;
+}
+
+export interface CreateGearOrderRequest {
+  training_mode?: string;
+  city: string;
+  shipping_address: string;
+  notes?: string;
+  items: Array<{ gear_id: number; quantity: number }>;
+}
+
+export interface GearOrder {
+  id: number;
+  user_id: number;
+  training_mode: string;
+  total_toman: number;
+  total_label: string;
+  city: string;
+  shipping_address: string;
+  notes: string;
+  status: string;
+  items: GearOrderItem[];
+  created_at?: string;
+}
+
+export interface CreateGearOrderResponse {
+  order: GearOrder;
+  message: string;
+}
+
+export interface GearOrdersResponse {
+  orders: GearOrder[];
+  total: number;
+}
+
+export type InjurySeverity = "mild" | "moderate" | "severe";
+export type InjuryTriggerType = "manual" | "sensor_impact" | "hr_anomaly";
+export type InjuryCaseStatus =
+  | "pending_review"
+  | "in_rehab"
+  | "urgent_visit"
+  | "resolved";
+
+export interface InjuryReport {
+  id: number;
+  athlete_user_id: number;
+  athlete_name?: string;
+  athlete_email?: string;
+  athlete_city?: string;
+  doctor_user_id: number;
+  doctor_name?: string;
+  doctor_specialty?: string;
+  clinic_name?: string;
+  telemetry_session_id?: number | null;
+  client_local_id?: string;
+  training_mode: TrainingModeId | string;
+  sport: string;
+  injured_area: string;
+  severity: InjurySeverity | string;
+  pain_level: number;
+  trigger_type: InjuryTriggerType | string;
+  description: string;
+  peak_g_force: number;
+  hr_at_incident: number;
+  gps_lat: number;
+  gps_lng: number;
+  attached_telemetry: Record<string, unknown>;
+  attached_health_snapshot: Record<string, unknown>;
+  status: InjuryCaseStatus | string;
+  doctor_diagnosis: string;
+  doctor_rehab_plan: string;
+  rest_days: number;
+  safe_max_hr: number;
+  safe_max_g_force: number;
+  recommended_gear_ids: number[];
+  recommended_gear?: WorkoutGearItem[];
+  responded_at?: string;
+  created_at?: string;
+}
+
+export interface CreateInjuryReportRequest {
+  doctor_user_id: number;
+  telemetry_session_id?: number | null;
+  client_local_id?: string;
+  training_mode: TrainingModeId | string;
+  sport: string;
+  injured_area: string;
+  severity: InjurySeverity | string;
+  pain_level: number;
+  trigger_type?: InjuryTriggerType | string;
+  description: string;
+  peak_g_force?: number;
+  hr_at_incident?: number;
+  gps_lat?: number;
+  gps_lng?: number;
+  attached_telemetry?: Record<string, unknown>;
+  attached_health_snapshot?: Record<string, unknown>;
+}
+
+export interface CreateInjuryReportResponse {
+  injury_report: InjuryReport;
+  recommended_gear: WorkoutGearItem[];
+  message: string;
+}
+
+export interface InjuryListResponse {
+  injuries: InjuryReport[];
+  total: number;
+}
+
+export interface DoctorCasesResponse {
+  cases: InjuryReport[];
+  total: number;
+  is_doctor: boolean;
+}
+
+export interface DoctorCaseRespondRequest {
+  status: InjuryCaseStatus | string;
+  doctor_diagnosis: string;
+  doctor_rehab_plan: string;
+  rest_days: number;
+  safe_max_hr: number;
+  safe_max_g_force: number;
+  recommended_gear_ids: number[];
+}
+
+export interface DoctorCaseRespondResponse {
+  case: InjuryReport;
+  message: string;
+}
+
+export type LocalSyncStatus = "pending_sync" | "synced";
+
+export interface LocalTelemetrySession extends SyncTelemetrySessionInput {
+  sync_status: LocalSyncStatus;
+  server_id?: number;
+  saved_at: string;
+}
+
+export interface LocalInjuryReport extends CreateInjuryReportRequest {
+  local_id: string;
+  sync_status: LocalSyncStatus;
+  server_id?: number;
+  created_at: string;
+}
+
+export interface CartItem {
+  gear: WorkoutGearItem;
+  quantity: number;
 }

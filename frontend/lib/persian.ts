@@ -47,6 +47,30 @@ export function formatCompactToman(amount: number, suffix = ""): string {
   return `${formatPersianNumber(amount)} ت${suffix}`;
 }
 
+export function formatDurationClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.round(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hours > 0) {
+    return toPersianDigits(
+      `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+    );
+  }
+  return toPersianDigits(
+    `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+  );
+}
+
+export function formatPace(secPerKm: number): string {
+  if (!secPerKm || secPerKm <= 0 || !Number.isFinite(secPerKm)) {
+    return "—";
+  }
+  const mins = Math.floor(secPerKm / 60);
+  const secs = Math.round(secPerKm % 60);
+  return toPersianDigits(`${mins}:${String(secs).padStart(2, "0")}`);
+}
+
 export function normalizePersianText(input: string): string {
   return input
     .trim()

@@ -107,7 +107,76 @@ object HealmoConstants {
     val CLUB_SPORTS = listOf("همه", "پدل", "دویدن", "فوتسال", "یوگا و تندرستی", "تنیس")
 
     val STANDING_SPORTS = listOf("همه", "پدل", "فوتسال", "تنیس", "اسکواش")
+
+    val TRAINING_MODES = listOf(
+        TrainingModeSpec(
+            id = "endurance_gps",
+            title = "استقامتی و GPS",
+            defaultSport = "دویدن",
+            subtitle = "شتاب‌سنج + GPS مسیر + ضربان هوازی",
+            iconKey = "run",
+        ),
+        TrainingModeSpec(
+            id = "hiit_tabata",
+            title = "HIIT و تاباتا",
+            defaultSport = "تاباتا",
+            subtitle = "پایش ضربان انفجاری و اوج فشار قلبی",
+            iconKey = "bolt",
+        ),
+        TrainingModeSpec(
+            id = "racket_court",
+            title = "راکتی و زمین",
+            defaultSport = "پدل",
+            subtitle = "تشخیص شتاب تغییر جهت و ضربه مفصلی",
+            iconKey = "racket",
+        ),
+        TrainingModeSpec(
+            id = "strength_hypertrophy",
+            title = "قدرتی و بدنسازی",
+            defaultSport = "بدنسازی",
+            subtitle = "کنترل ثبات کمری و فشار وزنه",
+            iconKey = "strength",
+        ),
+        TrainingModeSpec(
+            id = "mobility_recovery",
+            title = "موبیلیتی و ریکاوری",
+            defaultSport = "یوگا و تندرستی",
+            subtitle = "پایش آرامش، تنفس و ریکاوری Z1",
+            iconKey = "mobility",
+        ),
+        TrainingModeSpec(
+            id = "rehab_physio",
+            title = "بازتوانی و فیزیوتراپی",
+            defaultSport = "بازتوانی",
+            subtitle = "محدودیت ایمن سقف ضربان و G-Force پزشک",
+            iconKey = "rehab",
+        ),
+    )
+
+    val INJURED_AREA_OPTIONS = listOf(
+        "زانو و مچ پا",
+        "شانه و آرنج",
+        "کمر",
+        "مچ پا",
+        "زانو",
+        "همسترینگ و کشاله",
+    )
+
+    val DOCTOR_SPECIALTY_OPTIONS = listOf(
+        "متخصص طب ورزشی و آسیب‌های دویدن",
+        "فوق‌تخصص ارتوپدی شانه و زانو و ورزش‌های راکتی",
+        "دکترای تخصصی فیزیوتراپی و بازتوانی ورزشی",
+        "متخصص قلب و فیزیولوژی ورزش",
+    )
 }
+
+data class TrainingModeSpec(
+    val id: String,
+    val title: String,
+    val defaultSport: String,
+    val subtitle: String,
+    val iconKey: String,
+)
 
 enum class AssetKind {
     ACTIVITY,

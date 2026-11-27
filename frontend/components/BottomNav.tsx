@@ -2,34 +2,35 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Home, Search, User } from "lucide-react";
+import { Activity, Home, Search, Stethoscope, User } from "lucide-react";
 import { toPersianDigits } from "@/lib/persian";
 import { useHealmo } from "./HealmoProvider";
 
 const NAV_ITEMS = [
   { href: "/", label: "خانه", icon: Home },
   { href: "/explore", label: "کاوش", icon: Search },
-  { href: "/notifications", label: "اعلان‌ها", icon: Bell },
+  { href: "/performance", label: "تمرین و تحلیل", icon: Activity },
+  { href: "/care", label: "پزشک و تجهیزات", icon: Stethoscope },
   { href: "/profile", label: "پروفایل", icon: User },
 ] as const;
 
 export function BottomNav() {
   const pathname = usePathname();
-  const { unreadCount } = useHealmo();
+  const { cartCount } = useHealmo();
 
   return (
     <nav
       aria-label="ناوبری اصلی موبایل"
       className="lg:hidden fixed bottom-0 inset-x-0 z-40 max-w-[480px] md:max-w-3xl mx-auto bg-white/95 backdrop-blur-xl border-t border-[#E2E8F0] px-2 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] dark:bg-[#101216]/95 dark:border-white/[0.08] transition-colors"
     >
-      <div className="grid grid-cols-4 items-center gap-1">
+      <div className="grid grid-cols-5 items-center gap-0.5">
         {NAV_ITEMS.map((item) => {
           const isActive =
             item.href === "/"
               ? pathname === "/"
               : pathname.startsWith(item.href);
           const Icon = item.icon;
-          const isNotif = item.href === "/notifications";
+          const isCare = item.href === "/care";
 
           return (
             <Link
@@ -54,18 +55,18 @@ export function BottomNav() {
                   className="w-[22px] h-[22px]"
                   strokeWidth={isActive ? 2.3 : 1.9}
                 />
-                {isNotif && unreadCount > 0 && (
+                {isCare && cartCount > 0 && (
                   <span
                     dir="ltr"
                     className="absolute -top-1.5 -end-3 min-w-[20px] h-[17px] px-1.5 rounded-full bg-[#C7F636] text-[#0B0C0E] text-[10px] font-extrabold leading-none flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-[#101216]"
                   >
-                    {toPersianDigits(unreadCount > 99 ? "۹۹+" : unreadCount)}
+                    {toPersianDigits(cartCount > 99 ? "۹۹+" : cartCount)}
                   </span>
                 )}
               </div>
 
               <span
-                className={`text-[11px] leading-tight ${
+                className={`text-[10.5px] leading-tight whitespace-nowrap ${
                   isActive
                     ? "font-extrabold text-[#3F6212] dark:text-[#C7F636]"
                     : "font-medium"

@@ -18,6 +18,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Stethoscope,
   Target,
   User as UserIcon,
   Users,
@@ -118,10 +119,22 @@ export function AuthExperience({
   const verifyingLockRef = useRef<boolean>(false);
   const lastSubmittedOtpRef = useRef<string>("");
 
-  // Onboarding Survey state (Steps 1..3 -> A, B, C)
-  const [surveyStep, setSurveyStep] = useState<1 | 2 | 3>(1);
+  // Onboarding Survey state (Steps 1..4)
+  const [surveyStep, setSurveyStep] = useState<1 | 2 | 3 | 4>(1);
   const [fullName, setFullName] = useState<string>(
     user?.full_name && user.full_name !== "کاربر هیلمو" ? user.full_name : ""
+  );
+  const [roleChoice, setRoleChoice] = useState<"athlete" | "doctor">(
+    user?.role === "doctor" ? "doctor" : "athlete"
+  );
+  const [medicalCouncilCode, setMedicalCouncilCode] = useState<string>(
+    user?.doctor_profile?.medical_council_code || ""
+  );
+  const [doctorSpecialty, setDoctorSpecialty] = useState<string>(
+    user?.doctor_profile?.specialty || ""
+  );
+  const [doctorClinicName, setDoctorClinicName] = useState<string>(
+    user?.doctor_profile?.clinic_name || ""
   );
   const [selectedCity, setSelectedCity] = useState<string>(
     survey?.city || user?.city || CITY_OPTIONS[0]
@@ -146,6 +159,31 @@ export function AuthExperience({
       survey?.level_label ||
       user?.level_label ||
       SURVEY_LEVEL_OPTIONS[1]
+  );
+  // Optional Step 4 Biometrics
+  const [bioAge, setBioAge] = useState<string>(
+    survey?.age ? String(survey.age) : "29"
+  );
+  const [bioGender, setBioGender] = useState<string>(
+    survey?.gender || "male"
+  );
+  const [bioHeight, setBioHeight] = useState<string>(
+    survey?.height_cm ? String(survey.height_cm) : "178"
+  );
+  const [bioWeight, setBioWeight] = useState<string>(
+    survey?.weight_kg ? String(survey.weight_kg) : "74"
+  );
+  const [bioRestingHr, setBioRestingHr] = useState<string>(
+    survey?.resting_hr ? String(survey.resting_hr) : "58"
+  );
+  const [bioStepsGoal, setBioStepsGoal] = useState<string>(
+    survey?.daily_steps_goal ? String(survey.daily_steps_goal) : "9000"
+  );
+  const [bioWaterGoal, setBioWaterGoal] = useState<string>(
+    survey?.daily_water_goal_ml ? String(survey.daily_water_goal_ml) : "2500"
+  );
+  const [bioInjuries, setBioInjuries] = useState<string>(
+    survey?.injuries || ""
   );
   const [submittingSurvey, setSubmittingSurvey] = useState<boolean>(false);
   const [surveyError, setSurveyError] = useState<string | null>(null);
@@ -413,6 +451,18 @@ export function AuthExperience({
         setSurveyError("لطفاً شهر و محدوده مکانی را انتخاب کنید.");
         return;
       }
+      if (roleChoice === "doctor") {
+        if (
+          !medicalCouncilCode.trim() ||
+          !doctorSpecialty.trim() ||
+          !doctorClinicName.trim()
+        ) {
+          setSurveyError(
+            "برای حساب پزشک ورزشی، کد نظام پزشکی، تخصص و نام کلینیک الزامی است."
+          );
+          return;
+        }
+      }
       setSurveyStep(2);
       return;
     }
@@ -422,17 +472,15 @@ export function AuthExperience({
         return;
       }
       setSurveyStep(3);
+      return;
+    }
+    if (surveyStep === 3) {
+      setSurveyStep(4);
     }
   };
 
-  const handleSubmitSurvey = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const finalizeSurveySubmit = async (includeBiometrics: boolean) => {
     setSurveyError(null);
-
-    if (surveyStep < 3) {
-      handleNextSurveyStep();
-      return;
-    }
 
     if (!fullName.trim()) {
       setSurveyStep(1);
@@ -447,9 +495,19 @@ export function AuthExperience({
 
     setSubmittingSurvey(true);
     try {
-      const { data } = await healmoApi.submitSurvey({
+      const payload = {
         full_name: fullName.trim(),
         city: selectedCity,
+        role: roleChoice,
+        ...(roleChoice === "doctor"
+          ? {
+              medical_council_code: medicalCouncilCode.trim(),
+              specialty: doctorSpecialty.trim(),
+              clinic_name: doctorClinicName.trim(),
+              supported_sports: favoriteSports,
+              accepts_emergency: true,
+            }
+          : {}),
         preferred_sports: favoriteSports,
         favorite_sports: favoriteSports,
         goal,
@@ -457,7 +515,21 @@ export function AuthExperience({
         level_label: skillLevel,
         skill_level: skillLevel,
         weekly_frequency: 3,
-      });
+        ...(includeBiometrics
+          ? {
+              age: Number(toEnglishDigits(bioAge)) || undefined,
+              gender: bioGender || undefined,
+              height_cm: Number(toEnglishDigits(bioHeight)) || undefined,
+              weight_kg: Number(toEnglishDigits(bioWeight)) || undefined,
+              resting_hr: Number(toEnglishDigits(bioRestingHr)) || undefined,
+              daily_steps_goal: Number(toEnglishDigits(bioStepsGoal)) || undefined,
+              daily_water_goal_ml: Number(toEnglishDigits(bioWaterGoal)) || undefined,
+              injuries: bioInjuries.trim() || undefined,
+            }
+          : {}),
+      };
+
+      const { data } = await healmoApi.submitSurvey(payload);
 
       await completeSurvey(data);
       showToast(
@@ -476,7 +548,16 @@ export function AuthExperience({
     }
   };
 
-  const progressPercent = surveyStep === 1 ? 33 : surveyStep === 2 ? 67 : 100;
+  const handleSubmitSurvey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (surveyStep < 4) {
+      handleNextSurveyStep();
+      return;
+    }
+    await finalizeSurveySubmit(true);
+  };
+
+  const progressPercent = surveyStep * 25;
 
   return (
     <div className="min-h-[100dvh] bg-[#F6F8FB] text-[#0F172A] dark:bg-[#050608] dark:text-white flex flex-col transition-colors duration-200">
@@ -779,7 +860,7 @@ export function AuthExperience({
                         <span>شخصی‌سازی تجربه هیلمو</span>
                       </span>
                       <span className="text-xs font-bold text-[#475569] dark:text-[#9CA3AF]">
-                        گام {toPersianDigits(surveyStep)} از {toPersianDigits(3)}
+                        گام {toPersianDigits(surveyStep)} از {toPersianDigits(4)}
                       </span>
                     </div>
 
@@ -828,6 +909,81 @@ export function AuthExperience({
                           placeholder="مثلاً: آرمان کاظمی"
                           className="w-full h-11 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#65A30D] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white dark:focus:border-[#C7F636]/70"
                         />
+                      </div>
+
+                      {/* Role Selection Pill */}
+                      <div>
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A] dark:text-[#D1D5DB] mb-2">
+                          <Stethoscope className="w-3.5 h-3.5 text-[#4D7C0F] dark:text-[#C7F636]" />
+                          <span>نقش کاربری شما در هیلمو</span>
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRoleChoice("athlete");
+                              setSurveyError(null);
+                            }}
+                            className={`h-10 rounded-2xl border text-xs font-extrabold transition ${
+                              roleChoice === "athlete"
+                                ? "bg-[#C7F636] border-[#84CC16] text-[#0B0C0E]"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] dark:bg-[#1A1D24] dark:border-white/[0.07] dark:text-[#D1D5DB]"
+                            }`}
+                          >
+                            ورزشکار
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRoleChoice("doctor");
+                              setSurveyError(null);
+                            }}
+                            className={`h-10 rounded-2xl border text-xs font-extrabold transition ${
+                              roleChoice === "doctor"
+                                ? "bg-[#C7F636] border-[#84CC16] text-[#0B0C0E]"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] dark:bg-[#1A1D24] dark:border-white/[0.07] dark:text-[#D1D5DB]"
+                            }`}
+                          >
+                            پزشک ورزشی و بازتوانی
+                          </button>
+                        </div>
+
+                        {roleChoice === "doctor" && (
+                          <div className="mt-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-2.5 dark:bg-[#1A1D24] dark:border-white/[0.08]">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                value={medicalCouncilCode}
+                                onChange={(e) => {
+                                  setMedicalCouncilCode(e.target.value);
+                                  setSurveyError(null);
+                                }}
+                                placeholder="کد نظام پزشکی (مثلاً IRMC-24590)"
+                                className="w-full h-10 rounded-xl bg-white border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#14161A] dark:border-white/10 dark:text-white"
+                              />
+                              <input
+                                type="text"
+                                value={doctorSpecialty}
+                                onChange={(e) => {
+                                  setDoctorSpecialty(e.target.value);
+                                  setSurveyError(null);
+                                }}
+                                placeholder="تخصص (مثلاً طب ورزشی)"
+                                className="w-full h-10 rounded-xl bg-white border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#14161A] dark:border-white/10 dark:text-white"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={doctorClinicName}
+                              onChange={(e) => {
+                                setDoctorClinicName(e.target.value);
+                                setSurveyError(null);
+                              }}
+                              placeholder="نام کلینیک یا مطب"
+                              className="w-full h-10 rounded-xl bg-white border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#14161A] dark:border-white/10 dark:text-white"
+                            />
+                          </div>
+                        )}
                       </div>
 
                       <div>
@@ -1020,21 +1176,158 @@ export function AuthExperience({
                     </div>
                   )}
 
+                  {/* STEP D: Optional Body Metrics & Health Goals */}
+                  {surveyStep === 4 && (
+                    <div className="space-y-4">
+                      <div>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] dark:bg-[#1A1D24] px-2.5 py-0.5 text-[10.5px] font-bold text-[#64748B] dark:text-[#9CA3AF] mb-1">
+                          مرحله اختیاری
+                        </span>
+                        <h2 className="text-lg font-extrabold text-[#0F172A] dark:text-white">
+                          شاخص‌های بدنی و اهداف سلامت
+                        </h2>
+                        <p className="text-xs text-[#475569] dark:text-[#9CA3AF] mt-1">
+                          برای محاسبه دقیق کالری، نواحی ضربان قلب و شاخص آمادگی روزانه.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            سن
+                          </label>
+                          <input
+                            type="number"
+                            min={12}
+                            max={95}
+                            value={bioAge}
+                            onChange={(e) => setBioAge(e.target.value)}
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            جنسیت
+                          </label>
+                          <select
+                            value={bioGender}
+                            onChange={(e) => setBioGender(e.target.value)}
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          >
+                            <option value="male">مرد</option>
+                            <option value="female">زن</option>
+                            <option value="other">سایر</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            قد (سانتی‌متر)
+                          </label>
+                          <input
+                            type="number"
+                            min={110}
+                            max={235}
+                            value={bioHeight}
+                            onChange={(e) => setBioHeight(e.target.value)}
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            وزن (کیلوگرم)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            min={30}
+                            max={220}
+                            value={bioWeight}
+                            onChange={(e) => setBioWeight(e.target.value)}
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            ضربان استراحت
+                          </label>
+                          <input
+                            type="number"
+                            min={35}
+                            max={120}
+                            value={bioRestingHr}
+                            onChange={(e) => setBioRestingHr(e.target.value)}
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            هدف گام روزانه
+                          </label>
+                          <input
+                            type="number"
+                            step={1}
+                            min={1000}
+                            max={40000}
+                            value={bioStepsGoal}
+                            onChange={(e) => setBioStepsGoal(e.target.value)}
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            هدف آب روزانه (میلی‌لیتر)
+                          </label>
+                          <input
+                            type="number"
+                            step={1}
+                            min={1000}
+                            max={6000}
+                            value={bioWaterGoal}
+                            onChange={(e) => setBioWaterGoal(e.target.value)}
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] mb-1">
+                            آسیب‌دیدگی یا ملاحظه پزشکی
+                          </label>
+                          <input
+                            type="text"
+                            value={bioInjuries}
+                            onChange={(e) => setBioInjuries(e.target.value)}
+                            placeholder="مثلاً: حساسیت زانو (اختیاری)"
+                            className="w-full h-10 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 text-xs text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/[0.08] dark:text-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Survey Footer Actions */}
-                  <div className="pt-2 flex items-center gap-2.5">
+                  <div className="pt-2 flex flex-wrap items-center gap-2.5">
                     {surveyStep > 1 && (
                       <button
                         type="button"
                         onClick={() =>
-                          setSurveyStep((s) => (s === 3 ? 2 : 1))
+                          setSurveyStep((s) =>
+                            s === 4 ? 3 : s === 3 ? 2 : 1
+                          )
                         }
-                        className="h-11 px-5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-bold text-[#475569] hover:text-[#0F172A] transition dark:border-white/10 dark:bg-[#1A1D24] dark:text-[#D1D5DB]"
+                        className="h-11 px-4 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-bold text-[#475569] hover:text-[#0F172A] transition dark:border-white/10 dark:bg-[#1A1D24] dark:text-[#D1D5DB]"
                       >
                         مرحله قبل
                       </button>
                     )}
 
-                    {surveyStep < 3 ? (
+                    {surveyStep < 4 ? (
                       <button
                         key="survey-next-btn"
                         type="button"
@@ -1044,19 +1337,30 @@ export function AuthExperience({
                         ادامه
                       </button>
                     ) : (
-                      <button
-                        key="survey-submit-btn"
-                        type="submit"
-                        disabled={submittingSurvey}
-                        className="flex-1 h-11 rounded-full bg-[#C7F636] text-[#0B0C0E] text-sm font-extrabold shadow-lime hover:brightness-95 active:scale-[0.98] transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>
-                          {submittingSurvey
-                            ? "در حال آماده‌سازی پیشنهادها..."
-                            : "ذخیره و نمایش پیشنهادهای اختصاصی"}
-                        </span>
-                      </button>
+                      <>
+                        <button
+                          key="survey-skip-btn"
+                          type="button"
+                          disabled={submittingSurvey}
+                          onClick={() => void finalizeSurveySubmit(false)}
+                          className="h-11 px-4 rounded-full border border-[#E2E8F0] bg-white text-xs font-bold text-[#475569] hover:text-[#0F172A] transition disabled:opacity-50 dark:border-white/10 dark:bg-[#1A1D24] dark:text-[#CBD5E1]"
+                        >
+                          رد کردن این مرحله
+                        </button>
+                        <button
+                          key="survey-submit-btn"
+                          type="submit"
+                          disabled={submittingSurvey}
+                          className="flex-1 h-11 rounded-full bg-[#C7F636] text-[#0B0C0E] text-sm font-extrabold shadow-lime hover:brightness-95 active:scale-[0.98] transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>
+                            {submittingSurvey
+                              ? "در حال آماده‌سازی..."
+                              : "ثبت و ادامه"}
+                          </span>
+                        </button>
+                      </>
                     )}
                   </div>
                 </form>

@@ -4,12 +4,14 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Activity,
   Bell,
   Home,
   LogOut,
   MapPin,
   Plus,
   Search,
+  Stethoscope,
   Trophy,
   User as UserIcon,
   Users,
@@ -29,6 +31,8 @@ import { ThemeToggle } from "./ThemeToggle";
 const DESKTOP_NAV_ITEMS = [
   { href: "/", label: "خانه", icon: Home },
   { href: "/explore", label: "کاوش و رزرو", icon: Search },
+  { href: "/performance", label: "تمرین و تحلیل", icon: Activity },
+  { href: "/care", label: "پزشک و تجهیزات", icon: Stethoscope },
   { href: "/standings", label: "رده‌بندی", icon: Trophy },
   { href: "/clubs", label: "باشگاه‌ها", icon: Users },
   { href: "/notifications", label: "اعلان‌ها", icon: Bell },
@@ -45,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     user,
     activeCity,
     unreadCount,
+    cartCount,
     isOffline,
     offlineDismissed,
     dismissOfflineBanner,
@@ -185,6 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : pathname.startsWith(item.href);
                 const Icon = item.icon;
                 const isNotif = item.href === "/notifications";
+                const isCare = item.href === "/care";
 
                 return (
                   <Link
@@ -211,6 +217,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="min-w-[22px] h-5 px-1.5 rounded-full bg-[#C7F636] text-[#0B0C0E] text-[10px] font-extrabold flex items-center justify-center"
                       >
                         {toPersianDigits(unreadCount > 99 ? "۹۹+" : unreadCount)}
+                      </span>
+                    )}
+                    {isCare && cartCount > 0 && (
+                      <span
+                        dir="ltr"
+                        className="min-w-[22px] h-5 px-1.5 rounded-full bg-[#0F172A] text-white dark:bg-[#C7F636] dark:text-[#0B0C0E] text-[10px] font-extrabold flex items-center justify-center"
+                      >
+                        {toPersianDigits(cartCount > 99 ? "۹۹+" : cartCount)}
                       </span>
                     )}
                   </Link>
@@ -250,6 +264,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Responsive Content Canvas (Mobile Frame < lg, Full Wide Canvas on lg:) */}
         <div className="flex-1 min-w-0 max-w-[480px] md:max-w-3xl lg:max-w-none mx-auto lg:mx-0 w-full min-h-[100dvh] bg-[#F6F8FB] dark:bg-[#0B0C0E] lg:bg-transparent lg:dark:bg-transparent shadow-sm md:shadow-xl lg:shadow-none md:border-x md:border-[#E2E8F0] dark:md:border-white/[0.07] lg:border-x-0 flex flex-col">
+          {/* Compact Mobile Top Header Strip (< lg) */}
+          <header className="lg:hidden sticky top-0 z-30 bg-white/90 dark:bg-[#0E1015]/90 backdrop-blur-xl border-b border-[#E2E8F0] dark:border-white/[0.07] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <Link href="/" className="shrink-0 focus:outline-none">
+              <HealmoLogo variant="small" />
+            </Link>
+
+            <div className="flex items-center gap-1.5 min-w-0">
+              <button
+                type="button"
+                onClick={openCityPicker}
+                className="h-9 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 text-[11px] font-bold text-[#0F172A] hover:border-[#84CC16] inline-flex items-center gap-1 min-w-0 max-w-[138px] dark:bg-[#1A1D24] dark:border-white/10 dark:text-white"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#4D7C0F] dark:text-[#C7F636] shrink-0" />
+                <span className="truncate">{activeCity}</span>
+              </button>
+
+              <Link
+                href="/notifications"
+                aria-label="اعلان‌ها"
+                className="relative w-9 h-9 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A] hover:border-[#84CC16] flex items-center justify-center shrink-0 dark:bg-[#1A1D24] dark:border-white/10 dark:text-white"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span
+                    dir="ltr"
+                    className="absolute -top-1 -end-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#C7F636] text-[#0B0C0E] text-[9.5px] font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-[#0E1015]"
+                  >
+                    {toPersianDigits(unreadCount > 99 ? "۹۹+" : unreadCount)}
+                  </span>
+                )}
+              </Link>
+
+              <ThemeToggle variant="icon" />
+            </div>
+          </header>
+
           {/* Subtle Dismissible Offline Preview Pill */}
           {isOffline && !offlineDismissed && (
             <div className="sticky top-0 z-40 px-3 lg:px-8 pt-2 pb-1">

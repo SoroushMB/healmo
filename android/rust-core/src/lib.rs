@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use jni::objects::{JClass, JString};
-use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
+use jni::sys::{jboolean, jdouble, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -347,6 +347,386 @@ pub fn score_customized_offers(
     serde_json::to_string(&offers).unwrap_or_else(|_| items_json.to_string())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct HrZone {
+    pub zone: String,
+    pub name: String,
+    pub min_bpm: i32,
+    pub max_bpm: i32,
+    pub color_hex: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct HealthSnapshot {
+    pub bmi: f64,
+    pub bmi_category: String,
+    pub bmr_kcal: i32,
+    pub max_hr: i32,
+    pub readiness_score: i32,
+    pub readiness_label: String,
+    pub readiness_advice: String,
+    pub hr_zones: Vec<HrZone>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WorkoutLoadEstimate {
+    pub calories_kcal: i32,
+    pub trimp_score: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct LiveTelemetryAnalysis {
+    pub g_force: f64,
+    pub smoothed_hr: i32,
+    pub hr_zone: String,
+    pub cadence_spm: i32,
+    pub strain_score: i32,
+    pub calories_kcal: i32,
+    pub impact_detected: bool,
+    pub hr_alert: bool,
+    pub safety_message: String,
+}
+
+/// Computes sports-science biometrics (BMI, BMR, Max HR, Readiness Score, Karvonen HR zones).
+#[allow(clippy::too_many_arguments)]
+pub fn compute_health_snapshot(
+    weight_kg: f64,
+    height_cm: f64,
+    age: i32,
+    gender: &str,
+    resting_hr: i32,
+    sleep_hours: f64,
+    sleep_quality: i32,
+    soreness: i32,
+    stress: i32,
+    steps: i32,
+    water_ml: i32,
+    water_goal_ml: i32,
+) -> HealthSnapshot {
+    let w = if weight_kg.is_finite() { weight_kg.clamp(30.0, 250.0) } else { 72.0 };
+    let h = if height_cm.is_finite() { height_cm.clamp(100.0, 240.0) } else { 175.0 };
+    let a = age.clamp(10, 100);
+    let rhr = resting_hr.clamp(35, 130);
+    let sleep_h = if sleep_hours.is_finite() { sleep_hours.clamp(0.0, 16.0) } else { 7.5 };
+    let sq = sleep_quality.clamp(1, 5);
+    let sor = soreness.clamp(1, 5);
+    let str_lvl = stress.clamp(1, 5);
+    let stp = steps.max(0);
+    let w_ml = water_ml.max(0);
+    let w_goal = water_goal_ml.max(500);
+
+    let h_m = h / 100.0;
+    let raw_bmi = w / (h_m * h_m);
+    let bmi = (raw_bmi * 10.0).round() / 10.0;
+    let bmi_category = if bmi < 18.5 {
+        "کمبود وزن"
+    } else if bmi < 25.0 {
+        "وزن نرمال"
+    } else if bmi < 30.0 {
+        "اضافه‌وزن"
+    } else {
+        "چاقی"
+    }
+    .to_string();
+
+    let g_norm = normalize_persian_text(gender).to_lowercase();
+    let sex_offset = if g_norm.contains("زن") || g_norm.contains("خانم") || g_norm.contains("female") || g_norm == "f" {
+        -161.0
+    } else if g_norm.contains("مرد") || g_norm.contains("آقا") || g_norm.contains("male") || g_norm == "m" {
+        5.0
+    } else {
+        -78.0
+    };
+    let bmr_kcal = (10.0 * w + 6.25 * h - 5.0 * (a as f64) + sex_offset).round().max(800.0) as i32;
+
+    // Tanaka formula for maximal heart rate
+    let max_hr = (208.0 - 0.7 * (a as f64)).round().clamp(120.0, 210.0) as i32;
+    let hrr = (max_hr - rhr).max(30) as f64;
+
+    let zone_specs = [
+        ("Z1", "ریکاوری فعال", 0.50, 0.60, "#38BDF8"),
+        ("Z2", "چربی‌سوزی و پایه", 0.60, 0.70, "#10B981"),
+        ("Z3", "هوازی متعادل", 0.70, 0.80, "#C7F636"),
+        ("Z4", "آستانه بی‌هوازی", 0.80, 0.90, "#F59E0B"),
+        ("Z5", "حداکثر توان", 0.90, 1.00, "#EF4444"),
+    ];
+    let hr_zones = zone_specs
+        .iter()
+        .map(|(z, name, lo, hi, hex)| HrZone {
+            zone: (*z).to_string(),
+            name: (*name).to_string(),
+            min_bpm: (rhr as f64 + hrr * lo).round() as i32,
+            max_bpm: (rhr as f64 + hrr * hi).round() as i32,
+            color_hex: (*hex).to_string(),
+        })
+        .collect();
+
+    // Readiness score (0..100)
+    let sleep_dur_pts = (32.0 - (sleep_h - 8.0).abs() * 6.5).clamp(0.0, 32.0);
+    let sleep_qual_pts = ((sq as f64) / 5.0) * 20.0;
+    let soreness_pts = (((6 - sor) as f64) / 5.0) * 18.0;
+    let stress_pts = (((6 - str_lvl) as f64) / 5.0) * 15.0;
+    let hydration_ratio = (w_ml as f64 / w_goal as f64).clamp(0.0, 1.0);
+    let hydration_pts = hydration_ratio * 10.0;
+    let steps_pts = ((stp as f64) / 8000.0).clamp(0.0, 1.0) * 5.0;
+    let rhr_adj = if rhr <= 56 {
+        3.0
+    } else if rhr <= 65 {
+        1.0
+    } else if rhr >= 80 {
+        -4.0
+    } else {
+        0.0
+    };
+
+    let readiness_score = (sleep_dur_pts + sleep_qual_pts + soreness_pts + stress_pts + hydration_pts + steps_pts + rhr_adj)
+        .round()
+        .clamp(0.0, 100.0) as i32;
+
+    let readiness_label = if readiness_score >= 85 {
+        "آمادگی اوج"
+    } else if readiness_score >= 70 {
+        "آمادگی مطلوب"
+    } else if readiness_score >= 50 {
+        "آمادگی متوسط"
+    } else {
+        "نیاز به ریکاوری"
+    }
+    .to_string();
+
+    let readiness_advice = if readiness_score >= 85 {
+        "بدن شما در بهترین وضعیت ریکاوری است؛ امروز برای تمرین پرفشار یا مسابقه کاملاً آماده‌اید."
+    } else if sleep_h < 6.5 || sq <= 2 {
+        "خواب دیشب کمتر از حد بهینه بوده است؛ شدت تمرین را متوسط نگه دارید و امشب زودتر بخوابید."
+    } else if sor >= 4 {
+        "کوفتگی عضلانی بالاست؛ یک جلسه ریکاوری فعال در ناحیه Z1 یا حرکات کششی توصیه می‌شود."
+    } else if str_lvl >= 4 {
+        "سطح استرس بالا گزارش شده است؛ تمرین هوازی ملایم یا یوگا و تنفس عمیق انتخاب بهتری است."
+    } else if hydration_ratio < 0.65 {
+        "آبرسانی بدن کافی نیست؛ پیش از شروع تمرین حداقل ۵۰۰ میلی‌لیتر آب بنوشید."
+    } else if readiness_score >= 70 {
+        "وضعیت بدنی متعادل و پایدار است؛ تمرین در ناحیه‌های Z2 و Z3 بازدهی بالایی خواهد داشت."
+    } else {
+        "امروز تمرین سبک تا متوسط همراه با گرم‌کردن کامل و توجه به ریکاوری را در اولویت قرار دهید."
+    }
+    .to_string();
+
+    HealthSnapshot {
+        bmi,
+        bmi_category,
+        bmr_kcal,
+        max_hr,
+        readiness_score,
+        readiness_label,
+        readiness_advice,
+        hr_zones,
+    }
+}
+
+/// Estimates workout energy expenditure (kcal) and training impulse (TRIMP) from sport, duration, weight, and RPE.
+pub fn estimate_workout_load(sport: &str, duration_sec: i32, weight_kg: f64, rpe: i32) -> WorkoutLoadEstimate {
+    let dur = duration_sec.max(0);
+    if dur == 0 {
+        return WorkoutLoadEstimate {
+            calories_kcal: 0,
+            trimp_score: 0,
+        };
+    }
+
+    let w = if weight_kg.is_finite() { weight_kg.clamp(30.0, 250.0) } else { 72.0 };
+    let rpe_c = rpe.clamp(1, 10);
+    let norm = normalize_persian_text(sport).to_lowercase();
+
+    let base_met = if norm.contains("تاباتا") || norm.contains("hiit") || norm.contains("اینتروال") {
+        9.5
+    } else if norm.contains("دویدن") || norm.contains("دو") || norm.contains("run") {
+        9.0
+    } else if norm.contains("فوتسال") || norm.contains("فوتبال") {
+        8.5
+    } else if norm.contains("بسکتبال") || norm.contains("اسکواش") {
+        8.0
+    } else if norm.contains("پدل") || norm.contains("تنیس") || norm.contains("بدمینتون") {
+        7.0
+    } else if norm.contains("والیبال") {
+        5.5
+    } else if norm.contains("پیلاتس") {
+        4.0
+    } else if norm.contains("یوگا") || norm.contains("تندرستی") || norm.contains("ریکاوری") {
+        3.2
+    } else {
+        6.5
+    };
+
+    let rpe_factor = 0.65 + (rpe_c as f64) * 0.06;
+    let calories_kcal = (base_met * rpe_factor * w * (dur as f64 / 3600.0))
+        .round()
+        .max(1.0) as i32;
+
+    let duration_min = dur as f64 / 60.0;
+    let hr_frac = (0.35 + (rpe_c as f64 / 10.0) * 0.58).clamp(0.35, 0.95);
+    let trimp_score = (duration_min * hr_frac * 0.64 * (1.92 * hr_frac).exp())
+        .round()
+        .max(1.0) as i32;
+
+    WorkoutLoadEstimate {
+        calories_kcal,
+        trimp_score,
+    }
+}
+
+/// Analyzes real-time smartphone sensor telemetry for the 6 canonical training modes.
+#[allow(clippy::too_many_arguments)]
+pub fn analyze_live_telemetry(
+    training_mode: &str,
+    accel_x: f64,
+    accel_y: f64,
+    accel_z: f64,
+    gyro_mag: f64,
+    step_delta: i32,
+    current_hr: i32,
+    resting_hr: i32,
+    max_hr: i32,
+    safe_max_hr: i32,
+    safe_max_g: f64,
+    elapsed_sec: i32,
+    weight_kg: f64,
+) -> LiveTelemetryAnalysis {
+    let mode = training_mode.trim().to_lowercase();
+    let ax = if accel_x.is_finite() { accel_x } else { 0.0 };
+    let ay = if accel_y.is_finite() { accel_y } else { 0.0 };
+    let az = if accel_z.is_finite() { accel_z } else { 9.80665 };
+    let gyro = if gyro_mag.is_finite() { gyro_mag.abs().clamp(0.0, 25.0) } else { 0.0 };
+    let dur = elapsed_sec.max(0);
+    let w = if weight_kg.is_finite() { weight_kg.clamp(30.0, 250.0) } else { 72.0 };
+
+    let raw_accel_mag = (ax * ax + ay * ay + az * az).sqrt();
+    let raw_g = if raw_accel_mag > 0.1 {
+        raw_accel_mag / 9.80665
+    } else {
+        1.0
+    };
+    let g_force = ((raw_g.clamp(0.2, 20.0)) * 100.0).round() / 100.0;
+
+    let rhr = resting_hr.clamp(35, 130);
+    let mhr = max_hr.clamp((rhr + 40).max(120), 220);
+    let hrr = (mhr - rhr).max(30) as f64;
+
+    let mode_hr_offset = match mode.as_str() {
+        "hiit_tabata" => 68.0,
+        "endurance_gps" => 62.0,
+        "racket_court" => 56.0,
+        "strength_hypertrophy" => 44.0,
+        "rehab_physio" => 32.0,
+        "mobility_recovery" => 26.0,
+        _ => 48.0,
+    };
+    let dynamic_motion_hr = ((g_force - 1.0).max(0.0) * 14.0 + gyro * 3.5).round() as i32;
+    let smoothed_hr = if current_hr > 0 {
+        current_hr.clamp(40, 220)
+    } else {
+        (rhr + mode_hr_offset as i32 + dynamic_motion_hr).clamp(45, mhr)
+    };
+
+    let hr_frac = ((smoothed_hr - rhr) as f64 / hrr).clamp(0.0, 1.15);
+    let hr_zone = if hr_frac < 0.60 {
+        "Z1"
+    } else if hr_frac < 0.70 {
+        "Z2"
+    } else if hr_frac < 0.80 {
+        "Z3"
+    } else if hr_frac < 0.90 {
+        "Z4"
+    } else {
+        "Z5"
+    }
+    .to_string();
+
+    let steps = step_delta.max(0);
+    let cadence_spm = if steps > 0 && dur > 0 {
+        ((steps as f64 / (dur as f64 / 60.0)).round() as i32).clamp(0, 240)
+    } else {
+        0
+    };
+
+    let base_met = match mode.as_str() {
+        "hiit_tabata" => 9.6,
+        "endurance_gps" => 8.8,
+        "racket_court" => 7.4,
+        "strength_hypertrophy" => 6.0,
+        "rehab_physio" => 3.5,
+        "mobility_recovery" => 3.2,
+        _ => 6.5,
+    };
+    let intensity_mult = 0.72 + hr_frac * 0.68;
+    let calories_kcal = if dur == 0 {
+        0
+    } else {
+        (base_met * intensity_mult * w * (dur as f64 / 3600.0))
+            .round()
+            .max(1.0) as i32
+    };
+
+    let dur_min = dur as f64 / 60.0;
+    let g_load = ((g_force - 1.0).max(0.0) * 9.0).min(24.0);
+    let gyro_load = (gyro * 2.5).min(12.0);
+    let cardio_load = hr_frac * 55.0 + (dur_min * 0.45).min(25.0);
+    let strain_score = (cardio_load + g_load + gyro_load).round().clamp(0.0, 100.0) as i32;
+
+    let impact_threshold = if safe_max_g.is_finite() && safe_max_g > 0.5 {
+        safe_max_g.min(3.5)
+    } else if mode == "rehab_physio" {
+        1.8
+    } else {
+        3.5
+    };
+    let impact_detected = g_force > impact_threshold;
+
+    let hr_ceiling = if safe_max_hr > 0 {
+        safe_max_hr.clamp(70, 220)
+    } else if mode == "rehab_physio" {
+        135
+    } else {
+        ((mhr as f64) * 0.95).round() as i32
+    };
+    let hr_alert = smoothed_hr > hr_ceiling;
+
+    let g_str = format_persian_digits(&format!("{:.2}", g_force)).replace('.', "٫");
+    let ceiling_str = format_persian_digits(&hr_ceiling.to_string());
+    let safety_message = if impact_detected && hr_alert {
+        format!(
+            "هشدار فوری: ضربه شدید ({g_str}G) و عبور ضربان قلب از سقف مجاز ({ceiling_str})؛ تمرین را متوقف کنید."
+        )
+    } else if impact_detected {
+        format!(
+            "هشدار ضربه ناگهانی ({g_str}G): احتمال فشار یا آسیب مفصلی — وضعیت بدن را بررسی کنید."
+        )
+    } else if hr_alert && mode == "rehab_physio" {
+        format!(
+            "هشدار بازتوانی: ضربان قلب از سقف ایمن پزشک ({ceiling_str}) عبور کرد؛ شدت تمرین را کاهش دهید."
+        )
+    } else if hr_alert {
+        format!(
+            "هشدار ضربان قلب بالا: ضربان از آستانه ایمن ({ceiling_str}) فراتر رفت؛ کمی استراحت کنید."
+        )
+    } else if mode == "rehab_physio" {
+        "وضعیت بازتوانی ایمن است؛ ضربان قلب و شتاب حرکتی در محدوده مجاز پزشک قرار دارد.".to_string()
+    } else {
+        "پایش سنسورها پایدار است؛ ضربان قلب و فشار تمرینی در محدوده مطلوب قرار دارد.".to_string()
+    };
+
+    LiveTelemetryAnalysis {
+        g_force,
+        smoothed_hr,
+        hr_zone,
+        cadence_spm,
+        strain_score,
+        calories_kcal,
+        impact_detected,
+        hr_alert,
+        safety_message,
+    }
+}
+
 fn read_jstring(env: &mut JNIEnv, input: JString) -> Option<String> {
     if input.is_null() {
         return None;
@@ -424,6 +804,96 @@ pub extern "system" fn Java_com_healmo_app_rust_HealmoRustBridge_scoreCustomized
     let items = read_jstring(&mut env, items_json).unwrap_or_else(|| "[]".to_string());
     let result = score_customized_offers(&sports, &city_str, &time_str, &items);
     make_jstring(&mut env, &result)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_healmo_app_rust_HealmoRustBridge_computeHealthSnapshot(
+    mut env: JNIEnv,
+    _class: JClass,
+    weight_kg: jdouble,
+    height_cm: jdouble,
+    age: jint,
+    gender: JString,
+    resting_hr: jint,
+    sleep_hours: jdouble,
+    sleep_quality: jint,
+    soreness: jint,
+    stress: jint,
+    steps: jint,
+    water_ml: jint,
+    water_goal_ml: jint,
+) -> jstring {
+    let gender_str = read_jstring(&mut env, gender).unwrap_or_else(|| "مرد".to_string());
+    let snapshot = compute_health_snapshot(
+        weight_kg,
+        height_cm,
+        age,
+        &gender_str,
+        resting_hr,
+        sleep_hours,
+        sleep_quality,
+        soreness,
+        stress,
+        steps,
+        water_ml,
+        water_goal_ml,
+    );
+    let json = serde_json::to_string(&snapshot).unwrap_or_else(|_| "{}".to_string());
+    make_jstring(&mut env, &json)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_healmo_app_rust_HealmoRustBridge_estimateWorkoutLoad(
+    mut env: JNIEnv,
+    _class: JClass,
+    sport: JString,
+    duration_sec: jint,
+    weight_kg: jdouble,
+    rpe: jint,
+) -> jstring {
+    let sport_str = read_jstring(&mut env, sport).unwrap_or_default();
+    let est = estimate_workout_load(&sport_str, duration_sec, weight_kg, rpe);
+    let json = serde_json::to_string(&est).unwrap_or_else(|_| "{}".to_string());
+    make_jstring(&mut env, &json)
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_com_healmo_app_rust_HealmoRustBridge_analyzeLiveTelemetry(
+    mut env: JNIEnv,
+    _class: JClass,
+    training_mode: JString,
+    accel_x: jdouble,
+    accel_y: jdouble,
+    accel_z: jdouble,
+    gyro_mag: jdouble,
+    step_delta: jint,
+    current_hr: jint,
+    resting_hr: jint,
+    max_hr: jint,
+    safe_max_hr: jint,
+    safe_max_g: jdouble,
+    elapsed_sec: jint,
+    weight_kg: jdouble,
+) -> jstring {
+    let mode_str = read_jstring(&mut env, training_mode).unwrap_or_else(|| "endurance_gps".to_string());
+    let analysis = analyze_live_telemetry(
+        &mode_str,
+        accel_x,
+        accel_y,
+        accel_z,
+        gyro_mag,
+        step_delta,
+        current_hr,
+        resting_hr,
+        max_hr,
+        safe_max_hr,
+        safe_max_g,
+        elapsed_sec,
+        weight_kg,
+    );
+    let json = serde_json::to_string(&analysis).unwrap_or_else(|_| "{}".to_string());
+    make_jstring(&mut env, &json)
 }
 
 #[cfg(test)]
@@ -515,5 +985,144 @@ mod tests {
             score_customized_offers("[]", "تهران", "صبحگاهی", bad),
             "not-json"
         );
+    }
+
+    #[test]
+    fn test_compute_health_snapshot_metrics_and_zones() {
+        let snap = compute_health_snapshot(
+            75.0,
+            178.0,
+            28,
+            "مرد",
+            56,
+            8.0,
+            5,
+            1,
+            1,
+            8500,
+            2500,
+            2500,
+        );
+        // BMI: 75 / 1.78^2 = 23.67 -> 23.7
+        assert!((snap.bmi - 23.7).abs() < 0.05);
+        assert_eq!(snap.bmi_category, "وزن نرمال");
+        // BMR: 750 + 1112.5 - 140 + 5 = 1727.5 -> 1728
+        assert_eq!(snap.bmr_kcal, 1728);
+        // Max HR: 208 - 0.7*28 = 188.4 -> 188
+        assert_eq!(snap.max_hr, 188);
+        assert_eq!(snap.readiness_score, 100);
+        assert_eq!(snap.readiness_label, "آمادگی اوج");
+        assert_eq!(snap.hr_zones.len(), 5);
+        assert_eq!(snap.hr_zones[0].zone, "Z1");
+        assert_eq!(snap.hr_zones[4].zone, "Z5");
+        assert!(snap.hr_zones[0].min_bpm < snap.hr_zones[0].max_bpm);
+        assert_eq!(snap.hr_zones[4].max_bpm, snap.max_hr);
+
+        let low = compute_health_snapshot(
+            95.0,
+            170.0,
+            40,
+            "زن",
+            84,
+            4.5,
+            1,
+            5,
+            5,
+            1000,
+            500,
+            2500,
+        );
+        assert_eq!(low.bmi_category, "چاقی");
+        assert!(low.readiness_score < 50);
+        assert_eq!(low.readiness_label, "نیاز به ریکاوری");
+    }
+
+    #[test]
+    fn test_estimate_workout_load_calories_and_trimp() {
+        let tabata = estimate_workout_load("تاباتا", 1200, 75.0, 9);
+        assert!(tabata.calories_kcal > 200);
+        assert!(tabata.trimp_score > 40);
+
+        let yoga = estimate_workout_load("یوگا و تندرستی", 3600, 65.0, 4);
+        assert!(yoga.calories_kcal > 150 && yoga.calories_kcal < 300);
+        assert!(yoga.trimp_score > 0 && yoga.trimp_score < tabata.trimp_score * 2);
+
+        let zero = estimate_workout_load("پدل", 0, 75.0, 6);
+        assert_eq!(zero.calories_kcal, 0);
+        assert_eq!(zero.trimp_score, 0);
+    }
+
+    #[test]
+    fn test_analyze_live_telemetry_normal_training() {
+        let res = analyze_live_telemetry(
+            "endurance_gps",
+            1.2,
+            0.8,
+            11.4,
+            1.4,
+            165,
+            148,
+            58,
+            188,
+            0,
+            0.0,
+            60,
+            75.0,
+        );
+        assert!(res.g_force > 1.0 && res.g_force < 1.5);
+        assert_eq!(res.smoothed_hr, 148);
+        assert_eq!(res.hr_zone, "Z2");
+        assert_eq!(res.cadence_spm, 165);
+        assert!(res.calories_kcal > 5);
+        assert!((20..=90).contains(&res.strain_score));
+        assert!(!res.impact_detected);
+        assert!(!res.hr_alert);
+        assert!(res.safety_message.contains("پایدار"));
+    }
+
+    #[test]
+    fn test_analyze_live_telemetry_impact_spike_over_3_5g() {
+        let res = analyze_live_telemetry(
+            "racket_court",
+            24.5,
+            22.0,
+            20.5,
+            4.2,
+            210,
+            166,
+            60,
+            188,
+            0,
+            0.0,
+            120,
+            74.0,
+        );
+        assert!(res.g_force > 3.5);
+        assert!(res.impact_detected);
+        assert!(!res.hr_alert);
+        assert!(res.safety_message.contains("ضربه"));
+    }
+
+    #[test]
+    fn test_analyze_live_telemetry_rehab_physio_hr_ceiling_alert() {
+        let res = analyze_live_telemetry(
+            "rehab_physio",
+            0.5,
+            0.5,
+            9.8,
+            0.6,
+            80,
+            146,
+            60,
+            188,
+            135,
+            1.8,
+            90,
+            74.0,
+        );
+        assert!(!res.impact_detected);
+        assert!(res.hr_alert);
+        assert!(res.safety_message.contains("بازتوانی"));
+        assert!(res.safety_message.contains("۱۳۵"));
     }
 }

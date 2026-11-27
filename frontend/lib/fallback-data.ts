@@ -1,8 +1,23 @@
 import { ApiError } from "./api";
+import {
+  calculateKarvonenZones,
+  calculateReadiness,
+  enrichHealthProfile,
+} from "./biometrics";
+import {
+  buildConsistencyHeatmap,
+  buildSeriesForRange,
+  INITIAL_DAILY_SERIES_14D,
+  INITIAL_HEALTH_PROFILE,
+  INITIAL_TABATA_PRESETS,
+  INITIAL_TODAY_LOG,
+  INITIAL_WORKOUTS,
+} from "./performance-seed";
 import { formatToman, normalizePersianText, toEnglishDigits, toPersianDigits } from "./persian";
 import type {
   ActivitiesResponse,
   Activity,
+  ActivitySeriesPoint,
   AuthMeResponse,
   Badge,
   BadgesResponse,
@@ -13,23 +28,59 @@ import type {
   CreateActivityResponse,
   CreateBookingRequest,
   CreateBookingResponse,
+  CreateGearOrderRequest,
+  CreateGearOrderResponse,
+  CreateInjuryReportRequest,
+  CreateInjuryReportResponse,
+  CreateTabataPresetRequest,
+  CreateTabataPresetResponse,
+  CreateWorkoutRequest,
+  CreateWorkoutResponse,
   CustomizedOffer,
+  DailyHealthLog,
+  DoctorCaseRespondRequest,
+  DoctorCaseRespondResponse,
+  DoctorCasesResponse,
+  DoctorProfile,
+  DoctorsListResponse,
+  GearListResponse,
+  GearOrder,
+  GearOrderItem,
+  GearOrdersResponse,
+  HealthProfile,
   HomeResponse,
+  InjuryListResponse,
+  InjuryReport,
   JoinActivityResponse,
   JoinClubResponse,
+  LogDailyHealthRequest,
+  LogDailyHealthResponse,
   LogoutResponse,
   MarkAllReadResponse,
   MarkNotificationReadResponse,
   Notification,
   NotificationsResponse,
   OffersResponse,
+  PerformanceDashboardResponse,
+  PerformanceRange,
   ProfileResponse,
+  RegisterDoctorRequest,
+  RegisterDoctorResponse,
   RequestOtpRequest,
   RequestOtpResponse,
+  SportBreakdownItem,
   Standing,
   StandingsResponse,
   SubmitSurveyRequest,
   SubmitSurveyResponse,
+  SyncTelemetryRequest,
+  SyncTelemetryResponse,
+  TabataPreset,
+  TelemetryListResponse,
+  TelemetrySession,
+  ToggleKudosResponse,
+  UpdateHealthProfileRequest,
+  UpdateHealthProfileResponse,
   UpdateProfileRequest,
   UpdateProfileResponse,
   User,
@@ -40,6 +91,10 @@ import type {
   VenuesResponse,
   VerifyOtpRequest,
   VerifyOtpResponse,
+  Workout,
+  WorkoutDetailResponse,
+  WorkoutGearItem,
+  WorkoutsResponse,
 } from "./types";
 
 const DEMO_SESSION_KEY = "healmo_demo_session_v1";
@@ -62,9 +117,24 @@ interface OfflineStore {
   clubs: Club[];
   standings: Standing[];
   notifications: Notification[];
+  healthProfile: HealthProfile;
+  todayLog: DailyHealthLog;
+  series14d: ActivitySeriesPoint[];
+  workouts: Workout[];
+  tabataPresets: TabataPreset[];
+  doctors: DoctorProfile[];
+  gearItems: WorkoutGearItem[];
+  telemetrySessions: TelemetrySession[];
+  injuryReports: InjuryReport[];
+  gearOrders: GearOrder[];
   nextActivityId: number;
   nextBookingId: number;
   nextNotificationId: number;
+  nextWorkoutId: number;
+  nextTabataPresetId: number;
+  nextTelemetryId: number;
+  nextInjuryId: number;
+  nextGearOrderId: number;
   pendingOtp: { email: string; code: string; expiresAt: number } | null;
   registeredEmails: Record<string, UserSurvey>;
 }
@@ -235,6 +305,7 @@ function createInitialStore(): OfflineStore {
       bio: "هفته‌ای دو بار بازی می‌کنم. عاشق پدل دو نفره و تمرینات گروهی در هیلمو.",
       avatar_url: "/images/avatar-user.jpg",
       banner_url: "/images/profile-skyline.svg",
+      role: "athlete",
       survey_completed: false,
     },
     stats: {
@@ -693,9 +764,456 @@ function createInitialStore(): OfflineStore {
       { id: 11, user_id: 1, title: "مینی‌تورنمنت آخر هفته", message: "ثبت‌نام مینی‌تورنمنت آمریکانو در پدل کلاب فرمانیه آغاز شده است.", type: "activity", time_label: "۵ روز پیش", is_read: false },
       { id: 12, user_id: 1, title: "خوش‌آمدگویی به هیلمو", message: "پروفایل ورزشی شما در شهر تهران، سعادت‌آباد آماده هماهنگی بازی‌هاست.", type: "system", time_label: "۱ هفته پیش", is_read: false },
     ],
+    healthProfile: enrichHealthProfile({ ...INITIAL_HEALTH_PROFILE }),
+    todayLog: {
+      ...INITIAL_TODAY_LOG,
+      readiness_score: calculateReadiness(INITIAL_TODAY_LOG, INITIAL_HEALTH_PROFILE).score,
+    },
+    series14d: INITIAL_DAILY_SERIES_14D.map((p) => ({ ...p })),
+    workouts: INITIAL_WORKOUTS.map((w) => ({
+      ...w,
+      route_points: w.route_points.map((pt) => ({ ...pt })),
+    })),
+    tabataPresets: INITIAL_TABATA_PRESETS.map((p) => ({
+      ...p,
+      exercises: [...p.exercises],
+    })),
+    doctors: [
+      {
+        user_id: 101,
+        full_name: "دکتر مریم رضایی",
+        email: "dr.rezayi@healmo.ir",
+        medical_council_code: "IRMC-۱۴۸۲۰",
+        specialty: "متخصص طب ورزشی و آسیب‌های دویدن",
+        clinic_name: "کلینیک طب ورزش آفتاب ونک",
+        city: "تهران، ونک",
+        bio: "ارزیابی بیومکانیک دویدن، پیشگیری از التهاب تاندون آشیل و زانوی دونده با پروتکل بازگشت تدریجی.",
+        supported_sports: ["دویدن", "کوهنوردی و تریل", "دوچرخه‌سواری", "فوتسال"],
+        years_experience: 11,
+        consultation_fee_toman: 480000,
+        consultation_fee_label: "۴۸۰٬۰۰۰ تومان",
+        rating: 4.9,
+        is_verified: true,
+        accepts_emergency: true,
+        avatar_url: "/images/avatar-user.jpg",
+      },
+      {
+        user_id: 102,
+        full_name: "دکتر امیرحسین مرادی",
+        email: "dr.moradi@healmo.ir",
+        medical_council_code: "IRMC-۱۷۳۹۵",
+        specialty: "فوق‌تخصص ارتوپدی شانه و زانو و ورزش‌های راکتی",
+        clinic_name: "مرکز ارتوپدی ورزشی پالس سعادت‌آباد",
+        city: "تهران، سعادت‌آباد",
+        bio: "تشخیص و درمان کشیدگی روتاتور کاف، آرنج تنیس‌بازان، پیچ‌خوردگی مچ پا و آسیب‌های منیسک در پدل و تنیس.",
+        supported_sports: ["پدل", "تنیس", "اسکواش", "بدمینتون", "فوتسال"],
+        years_experience: 14,
+        consultation_fee_toman: 620000,
+        consultation_fee_label: "۶۲۰٬۰۰۰ تومان",
+        rating: 4.9,
+        is_verified: true,
+        accepts_emergency: true,
+        avatar_url: "/images/avatar-user.jpg",
+      },
+      {
+        user_id: 103,
+        full_name: "دکتر نیلوفر کیانی",
+        email: "dr.kiani@healmo.ir",
+        medical_council_code: "IRMC-۲۱۹۰۴",
+        specialty: "دکترای تخصصی فیزیوتراپی و بازتوانی ورزشی",
+        clinic_name: "کلینیک توان‌بخشی حرکت‌نو (تهران / کرج)",
+        city: "تهران و کرج",
+        bio: "طراحی برنامه فیزیوتراپی مرحله‌به‌مرحله برای کمر، زانو و مچ پا همراه با تمرینات موبیلیتی و پایداری مفصل.",
+        supported_sports: ["یوگا و تندرستی", "پیلاتس", "بدنسازی", "دویدن", "پدل"],
+        years_experience: 9,
+        consultation_fee_toman: 420000,
+        consultation_fee_label: "۴۲۰٬۰۰۰ تومان",
+        rating: 4.8,
+        is_verified: true,
+        accepts_emergency: true,
+        avatar_url: "/images/avatar-user.jpg",
+      },
+      {
+        user_id: 104,
+        full_name: "دکتر فریدون صادقی",
+        email: "dr.sadeghi@healmo.ir",
+        medical_council_code: "IRMC-۱۰۶۵۱",
+        specialty: "متخصص قلب و فیزیولوژی ورزش",
+        clinic_name: "مرکز سنجش قلب و عملکرد ورزشی الهیه",
+        city: "تهران، الهیه",
+        bio: "پایش نوسانات ضربان قلب، اکسیژن خون و تعیین سقف مجاز ضربان برای تمرینات HIIT و استقامتی.",
+        supported_sports: ["HIIT و تاباتا", "دویدن", "دوچرخه‌سواری", "پدل"],
+        years_experience: 16,
+        consultation_fee_toman: 590000,
+        consultation_fee_label: "۵۹۰٬۰۰۰ تومان",
+        rating: 5.0,
+        is_verified: true,
+        accepts_emergency: true,
+        avatar_url: "/images/avatar-user.jpg",
+      },
+    ],
+    gearItems: [
+      {
+        id: 1,
+        slug: "polar-h10-chest-strap",
+        name: "سنسور سینه ضربان قلب پولار H10",
+        brand: "Polar",
+        category: "سنسور و پایش",
+        sport: "دویدن و HIIT",
+        training_modes: ["endurance_gps", "hiit_tabata", "racket_court"],
+        injury_tags: ["پایش ضربان"],
+        price_toman: 4850000,
+        original_price_toman: 5300000,
+        price_label: "۴٬۸۵۰٬۰۰۰ تومان",
+        rating: 4.9,
+        stock_count: 18,
+        badge_label: "پرفروش کلینیکی",
+        why_needed: "ثبت دقیق ECG ضربان قلب بدون تاخیر در تمرینات انفجاری تاباتا و کنترل سقف مجاز ضربان پزشک.",
+        features: ["دقت ECG با بلوتوث دوگانه", "ضدآب تا ۳۰ متر", "هشدار عبور از سقف ضربان مجاز"],
+        image_url: "/images/activity-wellness.jpg",
+      },
+      {
+        id: 2,
+        slug: "bauerfeind-malleotrain-ankle",
+        name: "مچ‌بند طبی تثبیت‌کننده مچ پا باوئرفیند",
+        brand: "Bauerfeind",
+        category: "محافظ مفصل",
+        sport: "پدل و دویدن",
+        training_modes: ["racket_court", "endurance_gps", "rehab_physio"],
+        injury_tags: ["مچ پا"],
+        price_toman: 2350000,
+        original_price_toman: 2650000,
+        price_label: "۲٬۳۵۰٬۰۰۰ تومان",
+        rating: 4.9,
+        stock_count: 14,
+        badge_label: "تایید پزشک ارتوپد",
+        why_needed: "کاهش ریسک پیچ‌خوردگی مچ پا در تغییر جهت‌های ناگهانی پدل و دویدن روی سطوح ناهموار.",
+        features: ["بافت تنفس‌پذیر سه‌بعدی", "پد سیلیکونی ماساژ تاندون", "مناسب استفاده داخل کفش ورزشی"],
+        image_url: "/images/activity-padel.svg",
+      },
+      {
+        id: 3,
+        slug: "asics-gel-nimbus-26-stability",
+        name: "کفش دویدن استقامتی اسیکس ژل‌نیمبوس ۲۶",
+        brand: "ASICS",
+        category: "کفش تخصصی",
+        sport: "دویدن",
+        training_modes: ["endurance_gps"],
+        injury_tags: ["زانو", "مچ پا"],
+        price_toman: 7900000,
+        original_price_toman: 8500000,
+        price_label: "۷٬۹۰۰٬۰۰۰ تومان",
+        rating: 4.8,
+        stock_count: 10,
+        badge_label: "جذب ضربه حداکثری",
+        why_needed: "کاهش نیروی G-Force وارده به زانو و مچ پا در مسافت‌های طولانی آسفالت و پارک.",
+        features: ["فوم FF BLAST PLUS ECO", "پاشنه PureGEL جاذب شوک", "کفی تنفس‌پذیر ارتولایت"],
+        image_url: "/images/venue-stadium.svg",
+      },
+      {
+        id: 4,
+        slug: "babolat-elbow-compression-sleeve",
+        name: "آرنج‌بند فشاری ضدلرزش بابولات",
+        brand: "Babolat",
+        category: "محافظ مفصل",
+        sport: "پدل و تنیس",
+        training_modes: ["racket_court", "rehab_physio"],
+        injury_tags: ["شانه و آرنج"],
+        price_toman: 1180000,
+        original_price_toman: 1350000,
+        price_label: "۱٬۱۸۰٬۰۰۰ تومان",
+        rating: 4.7,
+        stock_count: 25,
+        badge_label: "ویژه ورزش‌های راکتی",
+        why_needed: "جذب ارتعاش ضربه راکت پدل و تنیس برای پیشگیری از آرنج تنیس‌بازان و التهاب تاندون ساعد.",
+        features: ["فشار مدرج پزشکی", "بافت ضدتعریق", "بدون محدودیت دامنه حرکت"],
+        image_url: "/images/activity-padel.svg",
+      },
+      {
+        id: 5,
+        slug: "mcdavid-patella-knee-strap",
+        name: "زانوبند کشکک و تثبیت رباط مک‌دیوید",
+        brand: "McDavid",
+        category: "محافظ مفصل",
+        sport: "پدل، دویدن و بدنسازی",
+        training_modes: ["racket_court", "endurance_gps", "strength_hypertrophy", "rehab_physio"],
+        injury_tags: ["زانو"],
+        price_toman: 1690000,
+        original_price_toman: 1920000,
+        price_label: "۱٬۶۹۰٬۰۰۰ تومان",
+        rating: 4.8,
+        stock_count: 22,
+        badge_label: "پیشنهاد بازتوانی",
+        why_needed: "توزیع یکنواخت فشار روی تاندون کشکک هنگام اسکوات، لانج جهشی و اسمش‌های پدل.",
+        features: ["استرپ دوتایی قابل تنظیم", "نئوپرن حرارتی درمانی", "ثبات جانبی کشکک زانو"],
+        image_url: "/images/venue-center.jpg",
+      },
+      {
+        id: 6,
+        slug: "reebok-hiit-speed-rope-mat",
+        name: "پکیج مت ضدلغزش و طناب سرعتی HIIT",
+        brand: "Reebok",
+        category: "تجهیزات تمرینی",
+        sport: "HIIT و تاباتا",
+        training_modes: ["hiit_tabata"],
+        injury_tags: ["زانو", "مچ پا"],
+        price_toman: 1450000,
+        original_price_toman: 1650000,
+        price_label: "۱٬۴۵۰٬۰۰۰ تومان",
+        rating: 4.7,
+        stock_count: 30,
+        badge_label: "مناسب تاباتا",
+        why_needed: "جذب فشار فرود در برپی و اسکات پرشی روی کف سخت با ضخامت استاندارد ۸ میلی‌متر.",
+        features: ["فوم TPE ضدلغزش با چگالی بالا", "بلبرینگ فلزی سریع طناب", "قابل شست‌وشو و سبک"],
+        image_url: "/images/venue-indoor.svg",
+      },
+      {
+        id: 7,
+        slug: "sbd-neoprene-lifting-belt",
+        name: "کمربند بدنسازی و محافظ کمر نئوپرن پاور",
+        brand: "SBD",
+        category: "محافظ ستون فقرات",
+        sport: "بدنسازی",
+        training_modes: ["strength_hypertrophy"],
+        injury_tags: ["کمر"],
+        price_toman: 2890000,
+        original_price_toman: 3200000,
+        price_label: "۲٬۸۹۰٬۰۰۰ تومان",
+        rating: 4.9,
+        stock_count: 12,
+        badge_label: "حمایت کمری سنگین",
+        why_needed: "افزایش فشار داخل شکمی و پایداری مهره‌های کمری در ددلیفت، اسکوات و پرس سرشانه.",
+        features: ["عرض یکنواخت ۱۰ سانتی‌متری", "قفل ایمنی سریع", "دوخت سه‌ردیفه صنعتی"],
+        image_url: "/images/venue-indoor.svg",
+      },
+      {
+        id: 8,
+        slug: "rogue-wrist-wraps-pro",
+        name: "مچ‌بند قدرتی و شانه ایمن بدنسازی روگ",
+        brand: "Rogue",
+        category: "محافظ مفصل",
+        sport: "بدنسازی و HIIT",
+        training_modes: ["strength_hypertrophy", "hiit_tabata"],
+        injury_tags: ["شانه و آرنج"],
+        price_toman: 890000,
+        original_price_toman: 1050000,
+        price_label: "۸۹۰٬۰۰۰ تومان",
+        rating: 4.8,
+        stock_count: 35,
+        badge_label: "حمایت مچ و ساعد",
+        why_needed: "تثبیت راستای مچ دست در حرکات پرسی و جلوگیری از انتقال فشار به آرنج و شانه.",
+        features: ["الاستیک ترکیبی با استحکام بالا", "حلقه شست تقویت‌شده", "چسب صنعتی بادوام"],
+        image_url: "/images/venue-center.jpg",
+      },
+      {
+        id: 9,
+        slug: "triggerpoint-grid-foam-roller",
+        name: "فوم رولر ریکاوری عضلانی تریگرپوینت",
+        brand: "TriggerPoint",
+        category: "ریکاوری و موبیلیتی",
+        sport: "یوگا و تندرستی",
+        training_modes: ["mobility_recovery", "rehab_physio", "endurance_gps"],
+        injury_tags: ["کمر", "زانو"],
+        price_toman: 1750000,
+        original_price_toman: 1980000,
+        price_label: "۱٬۷۵۰٬۰۰۰ تومان",
+        rating: 4.9,
+        stock_count: 24,
+        badge_label: "ریکاوری فاسیا",
+        why_needed: "آزادسازی گره‌های عضلانی کمر، همسترینگ و باند ایلیوتیبیال پس از تمرینات استقامتی.",
+        features: ["الگوی چندسطحی شبه‌انگشت", "هسته توخالی مقاوم تا ۲۲۰ کیلوگرم", "افزایش جریان خون موضعی"],
+        image_url: "/images/activity-wellness.jpg",
+      },
+      {
+        id: 10,
+        slug: "theraband-clx-rehab-kit",
+        name: "ست کش مقاومتی فیزیوتراپی شانه و زانو تراباند",
+        brand: "TheraBand",
+        category: "تجهیزات بازتوانی",
+        sport: "بازتوانی",
+        training_modes: ["rehab_physio", "mobility_recovery"],
+        injury_tags: ["شانه و آرنج", "زانو", "مچ پا"],
+        price_toman: 980000,
+        original_price_toman: 1150000,
+        price_label: "۹۸۰٬۰۰۰ تومان",
+        rating: 4.9,
+        stock_count: 40,
+        badge_label: "پروتکل کلینیکی",
+        why_needed: "ست ۳ سطح مقاومت سبک تا متوسط برای تقویت تدریجی روتاتور کاف، زانو و مچ پا در فاز بازتوانی.",
+        features: ["بدون لاتکس و ضدحساسیت", "دارای حلقه‌های شماره‌دار چسبنده", "راهنمای تصویری حرکات فیزیوتراپی"],
+        image_url: "/images/activity-wellness.jpg",
+      },
+      {
+        id: 11,
+        slug: "garmin-hrm-spo2-band",
+        name: "مچ‌بند هوشمند پایش ضربان و اکسیژن خون گارمین فیت",
+        brand: "Garmin",
+        category: "سنسور و پایش",
+        sport: "همه رشته‌ها",
+        training_modes: ["endurance_gps", "hiit_tabata", "racket_court", "strength_hypertrophy", "mobility_recovery", "rehab_physio"],
+        injury_tags: ["پایش ضربان"],
+        price_toman: 5400000,
+        original_price_toman: 5950000,
+        price_label: "۵٬۴۰۰٬۰۰۰ تومان",
+        rating: 4.8,
+        stock_count: 15,
+        badge_label: "هشدار ناهنجاری زنده",
+        why_needed: "پایش پیوسته ضربان قلب، SpO2 و لرزش هشدار در لحظه عبور از آستانه مجاز پزشکی.",
+        features: ["سنسور اپتیکال نسل جدید", "تخمین مداوم اکسیژن خون", "باتری ۷ روزه با همگام‌سازی خودکار"],
+        image_url: "/images/venue-center.jpg",
+      },
+      {
+        id: 12,
+        slug: "babolat-padel-grip-shock-absorber",
+        name: "گریپ ضربه‌گیر ضدتورم ساعد و شانه پدل",
+        brand: "Babolat",
+        category: "تجهیزات راکتی",
+        sport: "پدل",
+        training_modes: ["racket_court"],
+        injury_tags: ["شانه و آرنج"],
+        price_toman: 620000,
+        original_price_toman: 750000,
+        price_label: "۶۲۰٬۰۰۰ تومان",
+        rating: 4.7,
+        stock_count: 45,
+        badge_label: "تجهیز ضروری پدل",
+        why_needed: "کاهش انتقال شوک و ارتعاش ضربات پرفشار شیشه و اسمش به آرنج و مفصل شانه.",
+        features: ["فوم ژله‌ای ضدلغزش", "جذب رطوبت سریع", "نصب آسان روی دسته انواع راکت پدل"],
+        image_url: "/images/activity-padel.svg",
+      },
+    ],
+    telemetrySessions: [
+      {
+        id: 1,
+        user_id: 1,
+        client_local_id: "seed-telemetry-run-001",
+        workout_id: 1,
+        training_mode: "endurance_gps",
+        sport: "دویدن",
+        title: "تله‌متری تمپو صبحگاهی پارک ملت",
+        started_at: new Date(Date.now() - 86400000 - 1860000).toISOString(),
+        ended_at: new Date(Date.now() - 86400000).toISOString(),
+        duration_sec: 1860,
+        sensor_permissions: { granted: true, location: true, motion: true, heart_rate: true, activity: true },
+        avg_hr: 156,
+        max_hr: 175,
+        est_spo2: 98.2,
+        peak_g_force: 1.65,
+        avg_cadence: 174,
+        steps_count: 5400,
+        distance_km: 6.4,
+        calories_kcal: 495,
+        strain_score: 76,
+        anomaly_detected: false,
+        anomaly_summary: "",
+        vital_samples: [
+          { timestamp_sec: 0, hr: 124, spo2: 98.5, g_force: 1.1, cadence: 166, speed_kmh: 10.8, lat: 35.78175, lng: 51.413588 },
+          { timestamp_sec: 600, hr: 155, spo2: 98.2, g_force: 1.5, cadence: 174, speed_kmh: 12.3, lat: 35.785611, lng: 51.412292 },
+          { timestamp_sec: 1200, hr: 166, spo2: 98.0, g_force: 1.65, cadence: 176, speed_kmh: 12.6, lat: 35.781278, lng: 51.408726 },
+          { timestamp_sec: 1860, hr: 158, spo2: 98.1, g_force: 1.35, cadence: 172, speed_kmh: 12.0, lat: 35.78175, lng: 51.413588 },
+        ],
+        summary_metrics: { avg_pace_sec_per_km: 290, elevation_gain_m: 68, hr_zone_peak: "Z4" },
+        device_source: "phone_sensors",
+      },
+      {
+        id: 2,
+        user_id: 1,
+        client_local_id: "seed-telemetry-padel-002",
+        workout_id: 6,
+        training_mode: "racket_court",
+        sport: "پدل",
+        title: "تله‌متری مسابقه پدل و اسمش سعادت‌آباد",
+        started_at: new Date(Date.now() - 7 * 86400000 - 3600000).toISOString(),
+        ended_at: new Date(Date.now() - 7 * 86400000).toISOString(),
+        duration_sec: 3600,
+        sensor_permissions: { granted: true, location: true, motion: true, heart_rate: true, activity: true },
+        avg_hr: 146,
+        max_hr: 172,
+        est_spo2: 97.6,
+        peak_g_force: 2.74,
+        avg_cadence: 132,
+        steps_count: 4820,
+        distance_km: 2.6,
+        calories_kcal: 540,
+        strain_score: 82,
+        anomaly_detected: true,
+        anomaly_summary: "ثبت شتاب ناگهانی ۲.۷۴G در تغییر جهت جانبی و فشار به زانو/مچ پا",
+        vital_samples: [
+          { timestamp_sec: 0, hr: 118, spo2: 98.4, g_force: 1.2, cadence: 110, speed_kmh: 4.5, lat: 35.78285, lng: 51.37736 },
+          { timestamp_sec: 1500, hr: 154, spo2: 97.8, g_force: 2.1, cadence: 136, speed_kmh: 7.8, lat: 35.783448, lng: 51.377161 },
+          { timestamp_sec: 2420, hr: 172, spo2: 97.4, g_force: 2.74, cadence: 144, speed_kmh: 9.4, lat: 35.78409, lng: 51.375851 },
+          { timestamp_sec: 3600, hr: 134, spo2: 97.9, g_force: 1.15, cadence: 104, speed_kmh: 3.2, lat: 35.78285, lng: 51.37736 },
+        ],
+        summary_metrics: { lateral_bursts: 28, impact_events: 1, court_surface: "چمن مصنوعی پدل" },
+        device_source: "phone_sensors",
+      },
+    ],
+    injuryReports: [
+      {
+        id: 1,
+        athlete_user_id: 1,
+        athlete_name: "آرمان کاظمی",
+        athlete_email: "arman@healmo.ir",
+        athlete_city: "تهران، سعادت‌آباد",
+        doctor_user_id: 102,
+        doctor_name: "دکتر امیرحسین مرادی",
+        doctor_specialty: "فوق‌تخصص ارتوپدی شانه و زانو و ورزش‌های راکتی",
+        clinic_name: "مرکز ارتوپدی ورزشی پالس سعادت‌آباد",
+        telemetry_session_id: 2,
+        client_local_id: "seed-injury-padel-001",
+        training_mode: "racket_court",
+        sport: "پدل",
+        injured_area: "زانو و مچ پا",
+        severity: "moderate",
+        pain_level: 5,
+        trigger_type: "sensor_impact",
+        description: "هنگام اسپرینت جانبی برای توپ شیشه، ضربه ۲.۷۴G و درد خفیف در قسمت خارجی زانو و مچ پای راست احساس شد.",
+        peak_g_force: 2.74,
+        hr_at_incident: 172,
+        gps_lat: 35.78409,
+        gps_lng: 51.375851,
+        attached_telemetry: {
+          session_id: 2,
+          training_mode: "racket_court",
+          avg_hr: 146,
+          max_hr: 172,
+          est_spo2: 97.6,
+          peak_g_force: 2.74,
+          duration_sec: 3600,
+          vital_samples: [
+            { timestamp_sec: 0, hr: 118, spo2: 98.4, g_force: 1.2 },
+            { timestamp_sec: 1500, hr: 154, spo2: 97.8, g_force: 2.1 },
+            { timestamp_sec: 2420, hr: 172, spo2: 97.4, g_force: 2.74 },
+            { timestamp_sec: 3600, hr: 134, spo2: 97.9, g_force: 1.15 },
+          ],
+        },
+        attached_health_snapshot: {
+          age: 28,
+          weight_kg: 74.5,
+          resting_hr: 61,
+          max_hr: 188,
+          latest_readiness_score: 84,
+        },
+        status: "in_rehab",
+        doctor_diagnosis: "کشیدگی خفیف رباط جانبی مچ پا همراه با التهاب تاندون کشکک زانو در اثر تغییر جهت پرشتاب",
+        doctor_rehab_plan: "۵ روز استراحت نسبی از پرش و اسپرینت، یخ‌درمانی ۱۵ دقیقه‌ای روزی ۲ بار، تمرین ایزومتریک عضله چهارسر ران با زانوبند و بازگشت کنترل‌شده در حالت بازتوانی با سقف ضربان ۱۳۵.",
+        rest_days: 5,
+        safe_max_hr: 135,
+        safe_max_g_force: 1.8,
+        recommended_gear_ids: [2, 5],
+        responded_at: "۲ روز پیش",
+        created_at: "۳ روز پیش",
+      },
+    ],
+    gearOrders: [],
     nextActivityId: 7,
     nextBookingId: 2,
     nextNotificationId: 13,
+    nextWorkoutId: 106,
+    nextTabataPresetId: 1,
+    nextTelemetryId: 3,
+    nextInjuryId: 2,
+    nextGearOrderId: 1,
     pendingOtp: null,
     registeredEmails: {},
   };
@@ -854,13 +1372,77 @@ export const fallbackApi = {
       goal: normalizePersianText(req.goal || "تناسب اندام و انرژی روزانه"),
       preferred_time: normalizePersianText(req.preferred_time || "عصرگاهی"),
       skill_level: normalizePersianText(req.skill_level || "متوسط"),
+      age: req.age,
+      gender: req.gender,
+      height_cm: req.height_cm,
+      weight_kg: req.weight_kg,
+      resting_hr: req.resting_hr,
+      injuries: req.injuries ? normalizePersianText(req.injuries) : undefined,
+      daily_steps_goal: req.daily_steps_goal,
+      daily_water_goal_ml: req.daily_water_goal_ml,
       completed_at: "هم‌اکنون",
     };
+
+    if (
+      req.age ||
+      req.gender ||
+      req.height_cm ||
+      req.weight_kg ||
+      req.resting_hr ||
+      req.injuries ||
+      req.daily_steps_goal ||
+      req.daily_water_goal_ml
+    ) {
+      store.healthProfile = enrichHealthProfile({
+        ...store.healthProfile,
+        age: req.age ?? store.healthProfile.age,
+        gender: req.gender ?? store.healthProfile.gender,
+        height_cm: req.height_cm ?? store.healthProfile.height_cm,
+        weight_kg: req.weight_kg ?? store.healthProfile.weight_kg,
+        resting_hr: req.resting_hr ?? store.healthProfile.resting_hr,
+        injuries: req.injuries ? normalizePersianText(req.injuries) : store.healthProfile.injuries,
+        daily_steps_goal: req.daily_steps_goal ?? store.healthProfile.daily_steps_goal,
+        daily_water_goal_ml: req.daily_water_goal_ml ?? store.healthProfile.daily_water_goal_ml,
+      });
+    }
 
     store.user.full_name = fullName;
     store.user.city = city;
     store.user.survey_completed = true;
     store.user.bio = `علاقه‌مند به ${survey.favorite_sports.slice(0, 3).join("، ")} • هدف: ${survey.goal}`;
+
+    if (req.role === "doctor" && req.medical_council_code?.trim()) {
+      const dp: DoctorProfile = {
+        user_id: store.user.id,
+        full_name: fullName,
+        email: store.user.email,
+        medical_council_code: normalizePersianText(req.medical_council_code),
+        specialty: normalizePersianText(req.specialty || "متخصص طب ورزشی"),
+        clinic_name: normalizePersianText(req.clinic_name || "کلینیک ورزشی هیلمو"),
+        city,
+        bio: normalizePersianText(req.doctor_bio || store.user.bio),
+        supported_sports: req.supported_sports?.length
+          ? req.supported_sports.map((s) => normalizePersianText(s))
+          : survey.favorite_sports,
+        years_experience: req.years_experience ?? 5,
+        consultation_fee_toman: req.consultation_fee_toman ?? 480000,
+        consultation_fee_label: formatToman(req.consultation_fee_toman ?? 480000),
+        rating: 4.9,
+        is_verified: true,
+        accepts_emergency: req.accepts_emergency ?? true,
+        avatar_url: store.user.avatar_url,
+      };
+      store.user.role = "doctor";
+      store.user.doctor_profile = dp;
+      const existingIdx = store.doctors.findIndex((d) => d.user_id === dp.user_id);
+      if (existingIdx >= 0) {
+        store.doctors[existingIdx] = dp;
+      } else {
+        store.doctors.unshift(dp);
+      }
+    } else {
+      store.user.role = "athlete";
+    }
 
     const emailKey = (session?.email || store.user.email || "demo@healmo.ir").toLowerCase();
     store.registeredEmails[emailKey] = survey;
@@ -874,6 +1456,8 @@ export const fallbackApi = {
           full_name: store.user.full_name,
           city: store.user.city,
           bio: store.user.bio,
+          role: store.user.role,
+          doctor_profile: store.user.doctor_profile,
         },
       });
     }
@@ -1301,6 +1885,859 @@ export const fallbackApi = {
       badges,
       earned_count: badges.filter((b) => b.earned).length,
       total: badges.length,
+    };
+  },
+
+  getPerformanceDashboard(range: PerformanceRange = "7d"): PerformanceDashboardResponse {
+    hydrateStoreUserFromSession();
+    const safeRange: PerformanceRange =
+      range === "30d" || range === "90d" ? range : "7d";
+    const series = buildSeriesForRange(store.series14d, safeRange);
+    const readiness = calculateReadiness(store.todayLog, store.healthProfile);
+    const todayLog: DailyHealthLog = {
+      ...store.todayLog,
+      readiness_score: readiness.score,
+    };
+
+    const totalDistance = Number(
+      series.reduce((sum, p) => sum + p.distance_km, 0).toFixed(1)
+    );
+    const totalCalories = Math.round(
+      series.reduce((sum, p) => sum + p.calories, 0)
+    );
+    const totalMinutes = Math.round(
+      series.reduce((sum, p) => sum + p.active_minutes, 0)
+    );
+    const totalWorkouts = series.reduce((sum, p) => sum + p.workouts_count, 0);
+    const totalElevation = store.workouts.reduce(
+      (sum, w) => sum + w.elevation_gain_m,
+      0
+    );
+    const avgReadiness = Math.round(
+      series.reduce((sum, p) => sum + p.readiness_score, 0) / Math.max(1, series.length)
+    );
+    const avgSleep = Number(
+      (
+        series.reduce((sum, p) => sum + p.sleep_hours, 0) /
+        Math.max(1, series.length)
+      ).toFixed(1)
+    );
+    const weeklyCompleted = store.series14d
+      .slice(-7)
+      .reduce((sum, p) => sum + p.active_minutes, 0);
+
+    // Aggregate sport breakdown from workouts + baseline court sessions
+    const sportMap = new Map<string, { minutes: number; calories: number; sessions: number; color: string }>();
+    const palette = ["#C7F636", "#0066FF", "#22C55E", "#F59E0B", "#A855F7"];
+    const baseSports: Array<{ sport: string; min: number; cal: number; sess: number }> = [
+      { sport: "پدل", min: 135, cal: 680, sess: 2 },
+      { sport: "دویدن", min: 83, cal: 1115, sess: 3 },
+      { sport: "تناسب اندام و HIIT", min: 45, cal: 345, sess: 2 },
+      { sport: "دوچرخه‌سواری", min: 38, cal: 284, sess: 1 },
+    ];
+    baseSports.forEach((b, idx) => {
+      sportMap.set(b.sport, {
+        minutes: b.min,
+        calories: b.cal,
+        sessions: b.sess,
+        color: palette[idx % palette.length],
+      });
+    });
+    for (const w of store.workouts) {
+      if (w.id >= 106) {
+        const prev = sportMap.get(w.sport) || {
+          minutes: 0,
+          calories: 0,
+          sessions: 0,
+          color: palette[sportMap.size % palette.length],
+        };
+        sportMap.set(w.sport, {
+          ...prev,
+          minutes: prev.minutes + Math.max(1, Math.round(w.duration_sec / 60)),
+          calories: prev.calories + w.calories,
+          sessions: prev.sessions + 1,
+        });
+      }
+    }
+    const totalSportMin = Math.max(
+      1,
+      Array.from(sportMap.values()).reduce((s, v) => s + v.minutes, 0)
+    );
+    const sportBreakdown: SportBreakdownItem[] = Array.from(sportMap.entries()).map(
+      ([sport, v]) => ({
+        sport,
+        minutes: v.minutes,
+        calories: v.calories,
+        sessions: v.sessions,
+        percent: Math.round((v.minutes / totalSportMin) * 100),
+        color_hex: v.color,
+      })
+    );
+
+    const series30 = buildSeriesForRange(store.series14d, "30d");
+    const heatmap = buildConsistencyHeatmap(series30);
+    const hrZones = calculateKarvonenZones(
+      store.healthProfile.age,
+      store.healthProfile.resting_hr
+    );
+
+    return {
+      range: safeRange,
+      health_profile: enrichHealthProfile(store.healthProfile),
+      today_log: todayLog,
+      readiness_score: readiness.score,
+      readiness_label: readiness.label,
+      readiness_advice: readiness.advice,
+      hr_zones: hrZones,
+      summary: {
+        total_distance_km: totalDistance,
+        total_calories: totalCalories,
+        total_active_minutes: totalMinutes,
+        total_workouts: Math.max(totalWorkouts, store.workouts.length),
+        total_elevation_m: totalElevation,
+        current_streak_days: 6,
+        weekly_goal_minutes: 300,
+        weekly_completed_minutes: weeklyCompleted,
+        avg_readiness: avgReadiness,
+        avg_sleep_hours: avgSleep,
+      },
+      series,
+      sport_breakdown: sportBreakdown,
+      consistency_heatmap: heatmap,
+      recent_workouts: store.workouts.map((w) => ({
+        ...w,
+        route_points: w.route_points.map((pt) => ({ ...pt })),
+      })),
+      tabata_presets: store.tabataPresets.map((p) => ({
+        ...p,
+        exercises: [...p.exercises],
+      })),
+    };
+  },
+
+  updateHealthProfile(req: UpdateHealthProfileRequest): UpdateHealthProfileResponse {
+    hydrateStoreUserFromSession();
+    if (req.age < 12 || req.age > 95) {
+      throw new ApiError("سن باید بین ۱۲ تا ۹۵ سال باشد.", 400);
+    }
+    if (req.height_cm < 110 || req.height_cm > 235) {
+      throw new ApiError("قد باید بین ۱۱۰ تا ۲۳۵ سانتی‌متر باشد.", 400);
+    }
+    if (req.weight_kg < 30 || req.weight_kg > 220) {
+      throw new ApiError("وزن باید بین ۳۰ تا ۲۲۰ کیلوگرم باشد.", 400);
+    }
+    if (req.resting_hr < 35 || req.resting_hr > 120) {
+      throw new ApiError("ضربان قلب استراحت باید بین ۳۵ تا ۱۲۰ باشد.", 400);
+    }
+
+    store.healthProfile = enrichHealthProfile({
+      ...store.healthProfile,
+      age: Math.round(req.age),
+      gender: req.gender || store.healthProfile.gender,
+      height_cm: Number(req.height_cm),
+      weight_kg: Number(req.weight_kg),
+      target_weight_kg: req.target_weight_kg
+        ? Number(req.target_weight_kg)
+        : store.healthProfile.target_weight_kg,
+      resting_hr: Math.round(req.resting_hr),
+      injuries:
+        req.injuries !== undefined
+          ? normalizePersianText(req.injuries)
+          : store.healthProfile.injuries,
+      daily_steps_goal: req.daily_steps_goal ?? store.healthProfile.daily_steps_goal,
+      daily_water_goal_ml:
+        req.daily_water_goal_ml ?? store.healthProfile.daily_water_goal_ml,
+      daily_sleep_goal_hours:
+        req.daily_sleep_goal_hours ?? store.healthProfile.daily_sleep_goal_hours,
+      updated_at: "هم‌اکنون",
+    });
+
+    const todayIdx = store.series14d.length - 1;
+    if (todayIdx >= 0) {
+      store.series14d[todayIdx].weight_kg = store.healthProfile.weight_kg;
+    }
+
+    const hrZones = calculateKarvonenZones(
+      store.healthProfile.age,
+      store.healthProfile.resting_hr
+    );
+
+    return {
+      health_profile: { ...store.healthProfile },
+      hr_zones: hrZones,
+      message: "پروفایل بدنی و ۵ ناحیه ضربان قلب کاروونن به‌روزرسانی شد.",
+    };
+  },
+
+  logDailyHealth(req: LogDailyHealthRequest): LogDailyHealthResponse {
+    hydrateStoreUserFromSession();
+    const updatedLog: DailyHealthLog = {
+      ...store.todayLog,
+      date: req.date || store.todayLog.date,
+      sleep_hours: Math.max(0, Math.min(16, Number(req.sleep_hours))),
+      sleep_quality: Math.max(1, Math.min(5, Math.round(req.sleep_quality))),
+      water_ml: Math.max(0, Math.min(8000, Math.round(req.water_ml))),
+      steps_count: Math.max(0, Math.min(60000, Math.round(req.steps_count))),
+      mood: Math.max(1, Math.min(5, Math.round(req.mood))),
+      soreness: Math.max(1, Math.min(5, Math.round(req.soreness))),
+      stress: Math.max(1, Math.min(5, Math.round(req.stress))),
+      resting_hr: req.resting_hr ?? store.todayLog.resting_hr,
+      weight_kg: req.weight_kg ?? store.todayLog.weight_kg,
+      notes: req.notes !== undefined ? normalizePersianText(req.notes) : store.todayLog.notes,
+      readiness_score: 0,
+    };
+
+    const readiness = calculateReadiness(updatedLog, store.healthProfile);
+    updatedLog.readiness_score = readiness.score;
+    store.todayLog = updatedLog;
+
+    if (req.weight_kg) {
+      store.healthProfile = enrichHealthProfile({
+        ...store.healthProfile,
+        weight_kg: req.weight_kg,
+      });
+    }
+    if (req.resting_hr) {
+      store.healthProfile = enrichHealthProfile({
+        ...store.healthProfile,
+        resting_hr: req.resting_hr,
+      });
+    }
+
+    const lastPoint = store.series14d[store.series14d.length - 1];
+    if (lastPoint) {
+      lastPoint.sleep_hours = updatedLog.sleep_hours;
+      lastPoint.water_ml = updatedLog.water_ml;
+      lastPoint.steps_count = updatedLog.steps_count;
+      lastPoint.readiness_score = readiness.score;
+      if (updatedLog.weight_kg) {
+        lastPoint.weight_kg = updatedLog.weight_kg;
+      }
+    }
+
+    return {
+      today_log: { ...updatedLog },
+      readiness_score: readiness.score,
+      readiness_label: readiness.label,
+      readiness_advice: readiness.advice,
+      message: "چک‌این روزانه سلامت ثبت و شاخص آمادگی محاسبه شد.",
+    };
+  },
+
+  getWorkouts(): WorkoutsResponse {
+    hydrateStoreUserFromSession();
+    return {
+      workouts: store.workouts.map((w) => ({
+        ...w,
+        route_points: w.route_points.map((pt) => ({ ...pt })),
+      })),
+      total: store.workouts.length,
+    };
+  },
+
+  getWorkoutById(id: number): WorkoutDetailResponse {
+    const workout = store.workouts.find((w) => w.id === id);
+    if (!workout) {
+      throw new ApiError("تمرین موردنظر یافت نشد.", 404);
+    }
+    return {
+      workout: {
+        ...workout,
+        route_points: workout.route_points.map((pt) => ({ ...pt })),
+      },
+    };
+  },
+
+  createWorkout(req: CreateWorkoutRequest): CreateWorkoutResponse {
+    hydrateStoreUserFromSession();
+    const title = normalizePersianText(req.title || "").trim();
+    if (!title) {
+      throw new ApiError("لطفاً عنوان تمرین را وارد کنید.", 400);
+    }
+    const durationSec = Math.max(10, Math.round(req.duration_sec));
+    const distanceKm = Number(Math.max(0, req.distance_km).toFixed(2));
+    const avgPace =
+      req.avg_pace_sec_per_km ??
+      (distanceKm > 0.05 ? Math.round(durationSec / distanceKm) : undefined);
+    const activeMinutes = Math.max(1, Math.round(durationSec / 60));
+    const trainingLoad = Math.round(activeMinutes * (Math.max(1, Math.min(10, req.rpe)) / 6) * 1.4);
+
+    const workout: Workout = {
+      id: store.nextWorkoutId++,
+      user_id: store.user.id,
+      title,
+      sport: normalizePersianText(req.sport || "دویدن"),
+      workout_type: req.workout_type || "outdoor_gps",
+      date_label: "امروز • هم‌اکنون",
+      start_time_label: "هم‌اکنون",
+      duration_sec: durationSec,
+      distance_km: distanceKm,
+      elevation_gain_m: Math.round(Math.max(0, req.elevation_gain_m || 0)),
+      calories: Math.round(Math.max(5, req.calories || activeMinutes * 8)),
+      avg_hr: req.avg_hr ?? 148,
+      max_hr: req.max_hr ?? 172,
+      avg_pace_sec_per_km: avgPace,
+      rpe: Math.max(1, Math.min(10, Math.round(req.rpe || 7))),
+      feeling: req.feeling ? normalizePersianText(req.feeling) : "عالی",
+      gear: req.gear ? normalizePersianText(req.gear) : undefined,
+      notes: req.notes ? normalizePersianText(req.notes) : undefined,
+      city: req.city ? normalizePersianText(req.city) : store.user.city,
+      route_name: req.route_name ? normalizePersianText(req.route_name) : undefined,
+      route_points: (req.route_points || []).map((pt) => ({ ...pt })),
+      kudos_count: 1,
+      has_kudos: true,
+      training_load: trainingLoad,
+      tabata_summary: req.tabata_summary,
+      created_at: "هم‌اکنون",
+    };
+
+    store.workouts.unshift(workout);
+    const lastPoint = store.series14d[store.series14d.length - 1];
+    if (lastPoint) {
+      lastPoint.distance_km = Number((lastPoint.distance_km + distanceKm).toFixed(1));
+      lastPoint.calories += workout.calories;
+      lastPoint.active_minutes += activeMinutes;
+      lastPoint.training_load += trainingLoad;
+      lastPoint.workouts_count += 1;
+    }
+
+    store.stats.matches_played += 1;
+    store.stats.hours_on_court += Math.max(1, Math.round(durationSec / 3600));
+
+    pushNotification(
+      "تمرین جدید در کارنامه ثبت شد",
+      `تمرین «${title}» (${toPersianDigits(workout.calories)} کیلوکالری) به پروفایل عملکرد شما اضافه شد.`,
+      "stats"
+    );
+
+    return {
+      workout: {
+        ...workout,
+        route_points: workout.route_points.map((pt) => ({ ...pt })),
+      },
+      message: "تمرین با موفقیت در کارنامه ورزشی شما ثبت شد.",
+    };
+  },
+
+  toggleWorkoutKudos(id: number): ToggleKudosResponse {
+    const workout = store.workouts.find((w) => w.id === id);
+    if (!workout) {
+      throw new ApiError("تمرین موردنظر یافت نشد.", 404);
+    }
+    if (workout.has_kudos) {
+      workout.has_kudos = false;
+      workout.kudos_count = Math.max(0, workout.kudos_count - 1);
+      return {
+        workout_id: id,
+        kudos_count: workout.kudos_count,
+        has_kudos: false,
+        message: "تشویق (کودوس) برداشته شد.",
+      };
+    }
+    workout.has_kudos = true;
+    workout.kudos_count += 1;
+    return {
+      workout_id: id,
+      kudos_count: workout.kudos_count,
+      has_kudos: true,
+      message: "تشویق شما برای این تمرین ثبت شد!",
+    };
+  },
+
+  createTabataPreset(req: CreateTabataPresetRequest): CreateTabataPresetResponse {
+    const name = normalizePersianText(req.name || "").trim();
+    if (!name) {
+      throw new ApiError("نام برنامه تاباتا نمی‌تواند خالی باشد.", 400);
+    }
+    const preset: TabataPreset = {
+      id: `custom-${store.nextTabataPresetId++}`,
+      name,
+      description: req.description
+        ? normalizePersianText(req.description)
+        : "برنامه تناوبی اختصاصی ساخته‌شده توسط شما",
+      prepare_sec: Math.max(3, Math.round(req.prepare_sec || 10)),
+      work_sec: Math.max(5, Math.round(req.work_sec || 20)),
+      rest_sec: Math.max(3, Math.round(req.rest_sec || 10)),
+      rounds: Math.max(1, Math.round(req.rounds || 8)),
+      cycles: Math.max(1, Math.round(req.cycles || 1)),
+      cycle_rest_sec: Math.max(5, Math.round(req.cycle_rest_sec || 45)),
+      met_value: 9.2,
+      exercises:
+        req.exercises && req.exercises.length > 0
+          ? req.exercises.map((e) => normalizePersianText(e))
+          : ["حرکت تناوبی ۱", "حرکت تناوبی ۲", "حرکت تناوبی ۳", "حرکت تناوبی ۴"],
+      is_custom: true,
+    };
+    store.tabataPresets.unshift(preset);
+    return {
+      preset: { ...preset, exercises: [...preset.exercises] },
+      message: `برنامه «${name}» به فهرست تاباتای شما اضافه شد.`,
+    };
+  },
+
+  syncTelemetrySessions(req: SyncTelemetryRequest): SyncTelemetryResponse {
+    hydrateStoreUserFromSession();
+    const inputs = req.sessions || [];
+    if (inputs.length === 0) {
+      throw new ApiError("حداقل یک جلسه تله‌متری برای همگام‌سازی لازم است.", 400);
+    }
+
+    const synced: TelemetrySession[] = [];
+    for (const item of inputs) {
+      const perms = item.sensor_permissions;
+      if (
+        !perms ||
+        (!perms.granted && !perms.location && !perms.motion && !perms.heart_rate && !perms.activity)
+      ) {
+        throw new ApiError("تاییدیه دسترسی حسگرها برای همگام‌سازی الزامی است.", 400);
+      }
+
+      const existing = store.telemetrySessions.find(
+        (s) => s.client_local_id === item.client_local_id
+      );
+      if (existing) {
+        synced.push({ ...existing });
+        continue;
+      }
+
+      const created: TelemetrySession = {
+        id: store.nextTelemetryId++,
+        user_id: store.user.id,
+        client_local_id: item.client_local_id,
+        workout_id: item.workout_id ?? null,
+        training_mode: item.training_mode,
+        sport: normalizePersianText(item.sport || "تمرین"),
+        title: normalizePersianText(item.title || "جلسه پایش زنده"),
+        started_at: item.started_at,
+        ended_at: item.ended_at,
+        duration_sec: Math.max(1, Math.round(item.duration_sec)),
+        sensor_permissions: { ...perms },
+        avg_hr: Math.round(item.avg_hr),
+        max_hr: Math.round(item.max_hr),
+        est_spo2: Number(item.est_spo2),
+        peak_g_force: Number(item.peak_g_force),
+        avg_cadence: Math.round(item.avg_cadence),
+        steps_count: Math.round(item.steps_count),
+        distance_km: Number(item.distance_km),
+        calories_kcal: Math.round(item.calories_kcal),
+        strain_score: Math.round(item.strain_score),
+        anomaly_detected: Boolean(item.anomaly_detected),
+        anomaly_summary: normalizePersianText(item.anomaly_summary || ""),
+        vital_samples: (item.vital_samples || []).map((v) => ({ ...v })),
+        summary_metrics: { ...(item.summary_metrics || {}) },
+        device_source: item.device_source || "phone_sensors",
+        created_at: "هم‌اکنون",
+      };
+      store.telemetrySessions.unshift(created);
+      synced.push({ ...created });
+
+      if (item.create_workout) {
+        store.workouts.unshift({
+          id: store.nextWorkoutId++,
+          user_id: store.user.id,
+          title: created.title,
+          sport: created.sport,
+          workout_type: created.training_mode === "hiit_tabata" ? "tabata_hiit" : "outdoor_gps",
+          date_label: "امروز • هم‌اکنون",
+          start_time_label: "هم‌اکنون",
+          duration_sec: created.duration_sec,
+          distance_km: created.distance_km,
+          elevation_gain_m: 0,
+          calories: created.calories_kcal,
+          avg_hr: created.avg_hr,
+          max_hr: created.max_hr,
+          rpe: item.rpe ?? 7,
+          notes: item.notes ? normalizePersianText(item.notes) : undefined,
+          city: store.user.city,
+          route_points: [],
+          kudos_count: 1,
+          has_kudos: true,
+          training_load: created.strain_score,
+          created_at: "هم‌اکنون",
+        });
+      }
+    }
+
+    return {
+      synced_count: synced.length,
+      sessions: synced,
+      message: `${toPersianDigits(synced.length)} جلسه تله‌متری با موفقیت در ابر همگام‌سازی شد.`,
+    };
+  },
+
+  getTelemetrySessions(trainingMode?: string): TelemetryListResponse {
+    hydrateStoreUserFromSession();
+    const list = trainingMode
+      ? store.telemetrySessions.filter((s) => s.training_mode === trainingMode)
+      : store.telemetrySessions;
+    return {
+      sessions: list.map((s) => ({
+        ...s,
+        vital_samples: s.vital_samples.map((v) => ({ ...v })),
+      })),
+      total: list.length,
+    };
+  },
+
+  getDoctors(params?: {
+    sport?: string;
+    city?: string;
+    specialty?: string;
+  }): DoctorsListResponse {
+    const sport = normalizePersianText(params?.sport || "");
+    const city = normalizePersianText(params?.city || "");
+    const specialty = normalizePersianText(params?.specialty || "");
+
+    const filtered = store.doctors.filter((doc) => {
+      if (!isAll(sport)) {
+        const matchSport =
+          doc.supported_sports.some((s) => normalizePersianText(s).includes(sport)) ||
+          normalizePersianText(doc.specialty + " " + doc.bio).includes(sport);
+        if (!matchSport) return false;
+      }
+      if (!isAll(city)) {
+        const root = cityRoot(city);
+        if (
+          !normalizePersianText(doc.city).includes(city) &&
+          (!root || !normalizePersianText(doc.city).includes(root))
+        ) {
+          return false;
+        }
+      }
+      if (!isAll(specialty)) {
+        const hay = normalizePersianText(`${doc.specialty} ${doc.bio} ${doc.clinic_name}`);
+        if (!hay.includes(specialty)) return false;
+      }
+      return true;
+    });
+
+    return {
+      doctors: filtered.map((d) => ({ ...d, supported_sports: [...d.supported_sports] })),
+      total: filtered.length,
+    };
+  },
+
+  registerDoctor(req: RegisterDoctorRequest): RegisterDoctorResponse {
+    const session = hydrateStoreUserFromSession();
+    const code = normalizePersianText(req.medical_council_code || "");
+    const specialty = normalizePersianText(req.specialty || "");
+    const clinicName = normalizePersianText(req.clinic_name || "");
+    if (!code) throw new ApiError("کد نظام پزشکی الزامی است.", 400);
+    if (!specialty) throw new ApiError("تخصص پزشکی الزامی است.", 400);
+    if (!clinicName) throw new ApiError("نام کلینیک یا مطب الزامی است.", 400);
+
+    const fullName = normalizePersianText(req.full_name || "") || store.user.full_name;
+    const city = normalizePersianText(req.city || "") || store.user.city;
+    const fee = Math.max(0, Math.round(req.consultation_fee_toman || 450000));
+
+    const dp: DoctorProfile = {
+      user_id: store.user.id,
+      full_name: fullName,
+      email: store.user.email,
+      medical_council_code: code,
+      specialty,
+      clinic_name: clinicName,
+      city,
+      bio: normalizePersianText(req.bio || store.user.bio),
+      supported_sports: req.supported_sports?.length
+        ? req.supported_sports.map((s) => normalizePersianText(s))
+        : ["پدل", "دویدن"],
+      years_experience: Math.max(0, Math.round(req.years_experience || 5)),
+      consultation_fee_toman: fee,
+      consultation_fee_label: formatToman(fee),
+      rating: 4.9,
+      is_verified: true,
+      accepts_emergency: req.accepts_emergency ?? true,
+      avatar_url: req.avatar_url || store.user.avatar_url,
+      updated_at: "هم‌اکنون",
+    };
+
+    store.user.full_name = fullName;
+    store.user.city = city;
+    store.user.role = "doctor";
+    store.user.doctor_profile = dp;
+
+    const idx = store.doctors.findIndex((d) => d.user_id === dp.user_id);
+    if (idx >= 0) {
+      store.doctors[idx] = dp;
+    } else {
+      store.doctors.unshift(dp);
+    }
+
+    if (session) {
+      writeDemoSession({
+        ...session,
+        userOverrides: {
+          ...session.userOverrides,
+          full_name: store.user.full_name,
+          city: store.user.city,
+          role: "doctor",
+          doctor_profile: dp,
+        },
+      });
+    }
+
+    pushNotification(
+      "ثبت‌نام پزشک تایید شد",
+      `پروفایل پزشکی شما با کد نظام پزشکی ${code} در ${clinicName} ثبت و فعال شد.`,
+      "system"
+    );
+
+    return {
+      user: { ...store.user },
+      doctor_profile: { ...dp },
+      message: "پروفایل پزشک متخصص با موفقیت ثبت و فعال شد.",
+    };
+  },
+
+  reportInjury(req: CreateInjuryReportRequest): CreateInjuryReportResponse {
+    hydrateStoreUserFromSession();
+    const doc =
+      store.doctors.find((d) => d.user_id === req.doctor_user_id) ||
+      store.doctors[0];
+    if (!doc) {
+      throw new ApiError("پزشک انتخاب‌شده یافت نشد.", 404);
+    }
+    const area = normalizePersianText(req.injured_area || "");
+    if (!area) {
+      throw new ApiError("ناحیه آسیب‌دیده الزامی است.", 400);
+    }
+
+    const matchingGear = store.gearItems.filter(
+      (g) =>
+        g.injury_tags.some((t) => area.includes(t) || t.includes(area)) ||
+        g.training_modes.includes(req.training_mode)
+    ).slice(0, 3);
+
+    const report: InjuryReport = {
+      id: store.nextInjuryId++,
+      athlete_user_id: store.user.id,
+      athlete_name: store.user.full_name,
+      athlete_email: store.user.email,
+      athlete_city: store.user.city,
+      doctor_user_id: doc.user_id,
+      doctor_name: doc.full_name,
+      doctor_specialty: doc.specialty,
+      clinic_name: doc.clinic_name,
+      telemetry_session_id: req.telemetry_session_id ?? null,
+      client_local_id: req.client_local_id,
+      training_mode: req.training_mode,
+      sport: normalizePersianText(req.sport || "تمرین"),
+      injured_area: area,
+      severity: req.severity || "moderate",
+      pain_level: Math.max(1, Math.min(10, Math.round(req.pain_level || 5))),
+      trigger_type: req.trigger_type || "manual",
+      description: normalizePersianText(req.description || ""),
+      peak_g_force: req.peak_g_force ?? 1.4,
+      hr_at_incident: req.hr_at_incident ?? 148,
+      gps_lat: req.gps_lat ?? 35.78285,
+      gps_lng: req.gps_lng ?? 51.37736,
+      attached_telemetry: req.attached_telemetry || {},
+      attached_health_snapshot: req.attached_health_snapshot || {
+        age: store.healthProfile.age,
+        weight_kg: store.healthProfile.weight_kg,
+        resting_hr: store.healthProfile.resting_hr,
+        max_hr: store.healthProfile.max_hr,
+        latest_readiness_score: store.todayLog.readiness_score,
+      },
+      status: "pending_review",
+      doctor_diagnosis: "",
+      doctor_rehab_plan: "",
+      rest_days: 0,
+      safe_max_hr: 140,
+      safe_max_g_force: 1.8,
+      recommended_gear_ids: matchingGear.map((g) => g.id),
+      recommended_gear: matchingGear,
+      created_at: "هم‌اکنون",
+    };
+
+    store.injuryReports.unshift(report);
+    pushNotification(
+      "گزارش آسیب‌دیدگی ارسال شد",
+      `پرونده آسیب «${area}» برای ${doc.full_name || "پزشک ورزشی"} ثبت و ارسال شد.`,
+      "system"
+    );
+
+    return {
+      injury_report: report,
+      recommended_gear: matchingGear,
+      message: `گزارش آسیب‌دیدگی با داده‌های حسگر برای ${doc.full_name || "پزشک"} ارسال شد.`,
+    };
+  },
+
+  getInjuries(): InjuryListResponse {
+    hydrateStoreUserFromSession();
+    const list = store.injuryReports.map((rep) => ({
+      ...rep,
+      recommended_gear:
+        rep.recommended_gear ||
+        store.gearItems.filter((g) => rep.recommended_gear_ids.includes(g.id)),
+    }));
+    return {
+      injuries: list,
+      total: list.length,
+    };
+  },
+
+  getDoctorCases(): DoctorCasesResponse {
+    hydrateStoreUserFromSession();
+    const isDoc = store.user.role === "doctor";
+    const cases = isDoc
+      ? store.injuryReports.map((rep) => ({
+          ...rep,
+          recommended_gear:
+            rep.recommended_gear ||
+            store.gearItems.filter((g) => rep.recommended_gear_ids.includes(g.id)),
+        }))
+      : [];
+    return {
+      cases,
+      total: cases.length,
+      is_doctor: isDoc,
+    };
+  },
+
+  respondToDoctorCase(
+    id: number,
+    req: DoctorCaseRespondRequest
+  ): DoctorCaseRespondResponse {
+    hydrateStoreUserFromSession();
+    if (store.user.role !== "doctor") {
+      throw new ApiError("شما دسترسی لازم برای انجام این عملیات پزشکی را ندارید.", 403);
+    }
+    const idx = store.injuryReports.findIndex((r) => r.id === id);
+    if (idx < 0) {
+      throw new ApiError("پرونده آسیب یافت نشد.", 404);
+    }
+
+    const gear = store.gearItems.filter((g) =>
+      (req.recommended_gear_ids || []).includes(g.id)
+    );
+
+    const updated: InjuryReport = {
+      ...store.injuryReports[idx],
+      status: req.status || "in_rehab",
+      doctor_diagnosis: normalizePersianText(req.doctor_diagnosis || ""),
+      doctor_rehab_plan: normalizePersianText(req.doctor_rehab_plan || ""),
+      rest_days: Math.max(0, Math.round(req.rest_days || 0)),
+      safe_max_hr: Math.max(90, Math.round(req.safe_max_hr || 135)),
+      safe_max_g_force: Number(Math.max(1.0, req.safe_max_g_force || 1.8).toFixed(2)),
+      recommended_gear_ids: req.recommended_gear_ids || [],
+      recommended_gear: gear,
+      responded_at: "هم‌اکنون",
+    };
+    store.injuryReports[idx] = updated;
+
+    return {
+      case: updated,
+      message: "تشخیص پزشکی و برنامه بازتوانی با موفقیت ثبت و برای ورزشکار ارسال شد.",
+    };
+  },
+
+  getGear(params?: {
+    training_mode?: string;
+    sport?: string;
+    injury_tag?: string;
+    q?: string;
+  }): GearListResponse {
+    const mode = (params?.training_mode || "").trim();
+    const sport = normalizePersianText(params?.sport || "");
+    const injuryTag = normalizePersianText(params?.injury_tag || "");
+    const q = normalizePersianText(params?.q || "").toLowerCase();
+
+    const items = store.gearItems.filter((item) => {
+      if (mode && !item.training_modes.includes(mode)) return false;
+      if (!isAll(sport)) {
+        if (
+          !normalizePersianText(item.sport).includes(sport) &&
+          !normalizePersianText(item.sport).includes("همه")
+        ) {
+          return false;
+        }
+      }
+      if (!isAll(injuryTag)) {
+        if (
+          !item.injury_tags.some((t) =>
+            normalizePersianText(t).includes(injuryTag)
+          )
+        ) {
+          return false;
+        }
+      }
+      if (q) {
+        const hay = normalizePersianText(
+          `${item.name} ${item.brand} ${item.category} ${item.why_needed} ${item.sport}`
+        ).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return {
+      items: items.map((g) => ({
+        ...g,
+        training_modes: [...g.training_modes],
+        injury_tags: [...g.injury_tags],
+        features: [...g.features],
+      })),
+      total: items.length,
+    };
+  },
+
+  createGearOrder(req: CreateGearOrderRequest): CreateGearOrderResponse {
+    hydrateStoreUserFromSession();
+    if (!req.items || req.items.length === 0) {
+      throw new ApiError("سبد خرید تجهیزات خالی است.", 400);
+    }
+    if (!req.shipping_address?.trim()) {
+      throw new ApiError("نشانی ارسال سفارش الزامی است.", 400);
+    }
+
+    let total = 0;
+    const orderItems: GearOrderItem[] = [];
+    for (const line of req.items) {
+      const gear = store.gearItems.find((g) => g.id === line.gear_id);
+      if (!gear) continue;
+      const qty = Math.max(1, Math.round(line.quantity));
+      const subtotal = gear.price_toman * qty;
+      total += subtotal;
+      orderItems.push({
+        gear_id: gear.id,
+        quantity: qty,
+        name: gear.name,
+        unit_price_toman: gear.price_toman,
+        subtotal_toman: subtotal,
+        price_label: formatToman(subtotal),
+        image_url: gear.image_url,
+      });
+    }
+
+    const order: GearOrder = {
+      id: store.nextGearOrderId++,
+      user_id: store.user.id,
+      training_mode: req.training_mode || "",
+      total_toman: total,
+      total_label: formatToman(total),
+      city: normalizePersianText(req.city || store.user.city),
+      shipping_address: normalizePersianText(req.shipping_address),
+      notes: normalizePersianText(req.notes || ""),
+      status: "registered",
+      items: orderItems,
+      created_at: "هم‌اکنون",
+    };
+    store.gearOrders.unshift(order);
+
+    return {
+      order,
+      message: "سفارش تجهیزات ورزشی شما با موفقیت ثبت شد.",
+    };
+  },
+
+  getGearOrders(): GearOrdersResponse {
+    hydrateStoreUserFromSession();
+    return {
+      orders: store.gearOrders.map((o) => ({ ...o, items: [...o.items] })),
+      total: store.gearOrders.length,
     };
   },
 };

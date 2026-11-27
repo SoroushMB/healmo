@@ -4,14 +4,23 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Activity as ActivityIcon,
   ChevronDown,
   ChevronLeft,
   Copy,
+  Droplets,
+  Footprints,
   MapPin,
+  Moon,
+  Radio,
+  Route,
   Search,
+  ShoppingBag,
   SlidersHorizontal,
   Sparkles,
+  Stethoscope,
   Tag,
+  Timer,
 } from "lucide-react";
 import { ActivityCard } from "@/components/ActivityCard";
 import { useHealmo } from "@/components/HealmoProvider";
@@ -19,8 +28,8 @@ import { HealmoLogo } from "@/components/HealmoLogo";
 import { SportIcon } from "@/components/SportIcon";
 import { ApiError, healmoApi } from "@/lib/api";
 import { resolveImageUrl } from "@/lib/assets";
-import { formatToman, toPersianDigits } from "@/lib/persian";
-import type { Activity, CustomizedOffer, HomeResponse } from "@/lib/types";
+import { formatPersianDecimal, formatPersianNumber, formatToman, toPersianDigits } from "@/lib/persian";
+import type { Activity, CustomizedOffer, HomeResponse, PerformanceDashboardResponse } from "@/lib/types";
 
 interface CategoryTile {
   id: string;
@@ -205,6 +214,7 @@ export default function HomePage() {
   } = useHealmo();
 
   const [homeData, setHomeData] = useState<HomeResponse | null>(null);
+  const [perfData, setPerfData] = useState<PerformanceDashboardResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [joiningId, setJoiningId] = useState<number | null>(null);
@@ -214,8 +224,14 @@ export default function HomePage() {
     try {
       const cityParam =
         activeCity && activeCity !== "همه شهرها" ? activeCity : undefined;
-      const { data } = await healmoApi.getHome(cityParam);
+      const [{ data }, perfRes] = await Promise.all([
+        healmoApi.getHome(cityParam),
+        healmoApi.getPerformanceDashboard("7d").catch(() => null),
+      ]);
       setHomeData(data);
+      if (perfRes?.data) {
+        setPerfData(perfRes.data);
+      }
       setUser(data.user);
       setUnreadCount(data.unread_count);
     } catch {
@@ -545,6 +561,140 @@ export default function HomePage() {
             </div>
           </section>
         </div>
+
+        {/* «آمادگی بدنی و تحلیل امروز» Compact Teaser Card */}
+        <section aria-label="آمادگی بدنی و تحلیل امروز">
+          <div className="rounded-[24px] bg-white border border-[#E2E8F0] shadow-cardLight p-4 sm:p-5 dark:bg-[#14161A] dark:border-white/[0.08] dark:shadow-none flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-14 h-14 rounded-2xl bg-[#ECFCCB] border border-[#BEF264] flex flex-col items-center justify-center shrink-0 dark:bg-[#C7F636]/15 dark:border-[#C7F636]/35">
+                <span className="text-lg font-black text-[#3F6212] dark:text-[#C7F636] leading-none">
+                  {toPersianDigits(perfData?.readiness_score ?? 82)}
+                </span>
+                <span className="text-[9.5px] font-bold text-[#4D7C0F] dark:text-[#D1D5DB] mt-0.5">
+                  از ۱۰۰
+                </span>
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2">
+                  <ActivityIcon className="w-4 h-4 text-[#0066FF] dark:text-[#C7F636] shrink-0" />
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#0F172A] dark:text-white truncate">
+                    آمادگی بدنی و تحلیل امروز
+                  </h2>
+                  {perfData?.readiness_label && (
+                    <span className="hidden sm:inline-flex rounded-full bg-[#F1F5F9] dark:bg-[#1A1D24] px-2.5 py-0.5 text-[10.5px] font-bold text-[#3F6212] dark:text-[#C7F636]">
+                      {perfData.readiness_label}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#64748B] dark:text-[#9CA3AF]">
+                  <span className="inline-flex items-center gap-1">
+                    <Moon className="w-3.5 h-3.5 text-[#0066FF]" />
+                    <span>
+                      خواب:{" "}
+                      {formatPersianDecimal(
+                        perfData?.today_log?.sleep_hours ?? 7.6
+                      )}{" "}
+                      ساعت
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Droplets className="w-3.5 h-3.5 text-[#0EA5E9]" />
+                    <span>
+                      آب:{" "}
+                      {formatPersianNumber(
+                        perfData?.today_log?.water_ml ?? 1750
+                      )}{" "}
+                      میلی‌لیتر
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Footprints className="w-3.5 h-3.5 text-[#4D7C0F] dark:text-[#C7F636]" />
+                    <span>
+                      گام:{" "}
+                      {formatPersianNumber(
+                        perfData?.today_log?.steps_count ?? 6840
+                      )}
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                href="/performance?tab=routes"
+                className="h-9 px-3 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-bold text-[#0F172A] hover:border-[#84CC16] inline-flex items-center gap-1.5 transition dark:bg-[#1A1D24] dark:border-white/10 dark:text-white"
+              >
+                <Route className="w-3.5 h-3.5 text-[#0066FF] dark:text-[#C7F636]" />
+                <span>نقشه سه‌بعدی</span>
+              </Link>
+              <Link
+                href="/performance?tab=tabata"
+                className="h-9 px-3 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-bold text-[#0F172A] hover:border-[#84CC16] inline-flex items-center gap-1.5 transition dark:bg-[#1A1D24] dark:border-white/10 dark:text-white"
+              >
+                <Timer className="w-3.5 h-3.5 text-[#F97316]" />
+                <span>تایمر تاباتا</span>
+              </Link>
+              <Link
+                href="/performance"
+                className="h-9 px-4 rounded-full bg-[#C7F636] text-[#0B0C0E] text-xs font-extrabold hover:brightness-95 active:scale-95 transition inline-flex items-center gap-1"
+              >
+                <span>داشبورد عملکرد</span>
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* Quick-Access Strip: Sensor Live Tracking & Medical Care / Gear Store */}
+        <section aria-label="پایش حسگرها، پزشک ورزشی و تجهیزات">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <Link
+              href="/performance"
+              className="group rounded-[22px] bg-white border border-[#E2E8F0] shadow-cardLight p-4 flex items-center justify-between gap-3 hover:border-[#84CC16] transition dark:bg-[#14161A] dark:border-white/[0.08] dark:shadow-none dark:hover:border-[#C7F636]/45"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-11 h-11 rounded-2xl bg-[#ECFCCB] border border-[#BEF264] text-[#3F6212] flex items-center justify-center shrink-0 dark:bg-[#C7F636]/15 dark:border-[#C7F636]/30 dark:text-[#C7F636]">
+                  <Radio className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-white truncate">
+                    پایش زنده حسگرهای گوشی ({toPersianDigits(6)} حالت تمرینی)
+                  </h3>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF] truncate mt-0.5">
+                    ضربان قلب، شتاب G، ذخیره دوگانه گوشی و ابر و هشدار ضربه
+                  </p>
+                </div>
+              </div>
+              <ChevronLeft className="w-4 h-4 text-[#64748B] group-hover:text-[#0F172A] dark:text-[#9CA3AF] dark:group-hover:text-[#C7F636] shrink-0" />
+            </Link>
+
+            <Link
+              href="/care"
+              className="group rounded-[22px] bg-white border border-[#E2E8F0] shadow-cardLight p-4 flex items-center justify-between gap-3 hover:border-[#84CC16] transition dark:bg-[#14161A] dark:border-white/[0.08] dark:shadow-none dark:hover:border-[#C7F636]/45"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-11 h-11 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300">
+                  <Stethoscope className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-white truncate">
+                    پزشک ورزشی، پیگیری آسیب و فروشگاه تجهیزات
+                  </h3>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#9CA3AF] truncate mt-0.5">
+                    ارسال تله‌متری به پزشک تاییدشده، نسخه بازتوانی و خرید تجهیزات
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1 text-[10.5px] font-bold text-[#0F172A] dark:bg-[#1A1D24] dark:border-white/10 dark:text-white">
+                <ShoppingBag className="w-3 h-3 text-[#4D7C0F] dark:text-[#C7F636]" />
+                <span>فروشگاه</span>
+              </span>
+            </Link>
+          </div>
+        </section>
 
         {/* «پیشنهادهای اختصاصی برای شما» (Customized Offers from Survey) */}
         <section aria-label="پیشنهادهای اختصاصی برای شما">
